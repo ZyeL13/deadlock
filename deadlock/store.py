@@ -16,6 +16,7 @@ the index alone), history edits break the audit chain detectably.
 """
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import re
@@ -86,6 +87,24 @@ class CaseStore:
         self.root = Path(root)
         (self.root / "cases").mkdir(parents=True, exist_ok=True)
 
+    def _locked(self, case_id: str):
+        """Per-case advisory file lock: concurrent writers serialize
+        instead of racing the evidence index into duplicate IDs.
+        Single-host only; not a distributed lock."""
+        import contextlib
+
+        @contextlib.contextmanager
+        def _ctx():
+            d = self.case_dir(case_id)
+            d.mkdir(parents=True, exist_ok=True)
+            with open(d / ".lock", "a+") as lock_file:
+                fcntl.flock(lock_file, fcntl.LOCK_EX)
+                try:
+                    yield
+                finally:
+                    fcntl.flock(lock_file, fcntl.LOCK_UN)
+        return _ctx()
+
     def case_dir(self, case_id: str) -> Path:
         return self.root / "cases" / validate_id(case_id, "case id")
 
@@ -149,6 +168,13 @@ class CaseStore:
     def add_evidence(self, case_id: str, type: str, data: bytes,
                      source: str, metadata: dict | None = None,
                      captured_at: str | None = None) -> EvidenceRecord:
+        with self._locked(case_id):
+            return self._add_evidence_locked(case_id, type, data, source,
+                                             metadata, captured_at)
+
+    def _add_evidence_locked(self, case_id: str, type: str, data: bytes,
+                             source: str, metadata: dict | None = None,
+                             captured_at: str | None = None) -> EvidenceRecord:
         d = self.case_dir(case_id)
         if not d.exists():
             raise FileNotFoundError(f"case {case_id} does not exist")
