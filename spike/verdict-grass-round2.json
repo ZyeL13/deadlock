@@ -1,0 +1,120 @@
+{
+  "outcome": "ACCEPTED",
+  "contract_id": "DLOCK-GRASS-240",
+  "contract_hash": "d69105b70f599f6db1769dd1c7d59a3b2bd703d78697d62c9b7546aba4159fc3",
+  "evidence_refs": [
+    "EV-0001",
+    "EV-0002",
+    "EV-0003",
+    "EV-0004",
+    "EV-0005"
+  ],
+  "deterministic_checks": [
+    {
+      "name": "required_evidence:AC-1:code_diff",
+      "passed": true,
+      "detail": "1 artifact(s) of type 'code_diff' present",
+      "evidence_refs": [
+        "EV-0001"
+      ]
+    },
+    {
+      "name": "required_evidence:AC-2:test_report",
+      "passed": true,
+      "detail": "1 artifact(s) of type 'test_report' present",
+      "evidence_refs": [
+        "EV-0002"
+      ]
+    },
+    {
+      "name": "required_evidence:AC-3:phone_verification",
+      "passed": true,
+      "detail": "1 artifact(s) of type 'phone_verification' present",
+      "evidence_refs": [
+        "EV-0004"
+      ]
+    },
+    {
+      "name": "required_evidence:AC-4:audit_report",
+      "passed": true,
+      "detail": "2 artifact(s) of type 'audit_report' present",
+      "evidence_refs": [
+        "EV-0003",
+        "EV-0005"
+      ]
+    },
+    {
+      "name": "integrity:EV-0001",
+      "passed": true,
+      "detail": "sha256 matches capture (a3da6174c726\u2026)",
+      "evidence_refs": [
+        "EV-0001"
+      ]
+    },
+    {
+      "name": "integrity:EV-0002",
+      "passed": true,
+      "detail": "sha256 matches capture (929ee75766d3\u2026)",
+      "evidence_refs": [
+        "EV-0002"
+      ]
+    },
+    {
+      "name": "integrity:EV-0003",
+      "passed": true,
+      "detail": "sha256 matches capture (65701d0abc81\u2026)",
+      "evidence_refs": [
+        "EV-0003"
+      ]
+    },
+    {
+      "name": "integrity:EV-0004",
+      "passed": true,
+      "detail": "sha256 matches capture (ba6d88dc6c1b\u2026)",
+      "evidence_refs": [
+        "EV-0004"
+      ]
+    },
+    {
+      "name": "integrity:EV-0005",
+      "passed": true,
+      "detail": "sha256 matches capture (390efefcd2a6\u2026)",
+      "evidence_refs": [
+        "EV-0005"
+      ]
+    },
+    {
+      "name": "test_report:EV-0002",
+      "passed": true,
+      "detail": "259/259 passed, 0 failed",
+      "evidence_refs": [
+        "EV-0002"
+      ]
+    },
+    {
+      "name": "claim_consistency:all_tests_passed",
+      "passed": true,
+      "detail": "claim matches test report",
+      "evidence_refs": [
+        "EV-0002"
+      ]
+    }
+  ],
+  "ai_analysis": {
+    "provider": "mock-arbiter (no model call \u2014 credits pending)",
+    "model": null,
+    "recommendation": "ACCEPTED",
+    "confidence": 0.78,
+    "uncertainty": "Two MEDIUM file findings are dispositioned (fix authorized as v2.4.1) but not yet fixed or re-audited; acceptance covers v2.4.0 as shipped, with warnings carried on the record.",
+    "reasoning": [
+      "Phone gate evidence now present and hashed: v2.4.0 Termux ARM64, Rust 238, Go 21, harness 573, OUT-OF-CLAIM 32 KiB, fallback 2/3 \u2014 the exact markers BUILD-REPORT \u00a750 required.",
+      "External audit PASS WITH WARNINGS, zero HIGH, residual parser findings FIXED; deterministic checks pass in full.",
+      "The two MEDIUMs are real but bounded (writable-directory special-file replacement; FIFO read block) and dispositioned with an authorized fix; they do not contradict any acceptance criterion as written.",
+      "Verdict ACCEPTED with warnings on the record; confidence held below 0.8 until the v2.4.1 fix is re-audited."
+    ]
+  },
+  "confidence": 0.78,
+  "uncertainty": "Two MEDIUM file findings are dispositioned (fix authorized as v2.4.1) but not yet fixed or re-audited; acceptance covers v2.4.0 as shipped, with warnings carried on the record.",
+  "rationale": "Phone gate evidence now present and hashed: v2.4.0 Termux ARM64, Rust 238, Go 21, harness 573, OUT-OF-CLAIM 32 KiB, fallback 2/3 \u2014 the exact markers BUILD-REPORT \u00a750 required. External audit PASS WITH WARNINGS, zero HIGH, residual parser findings FIXED; deterministic checks pass in full. The two MEDIUMs are real but bounded (writable-directory special-file replacement; FIFO read block) and dispositioned with an authorized fix; they do not contradict any acceptance criterion as written. Verdict ACCEPTED with warnings on the record; confidence held below 0.8 until the v2.4.1 fix is re-audited.",
+  "decided_at": "2026-12-21T00:42:00+07:00"
+}
