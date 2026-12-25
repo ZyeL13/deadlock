@@ -66,6 +66,27 @@ Outcomes are exactly **ACCEPTED**, **REJECTED**, or
 **NEEDS EVIDENCE**. Uncertain evidence means inconclusive, not a
 coin flip.
 
+## Agent integration
+
+External agents use `DeadlockClient` (`deadlock/api.py`) without
+touching the core engine:
+
+```python
+from deadlock.api import DeadlockClient
+client = DeadlockClient()
+client.create_contract(case_id, title, scope, executor, challenger, criteria)
+client.submit_evidence(case_id, "test_report", data, source="ci")
+client.raise_dispute(case_id, claims=[...], objections=[...])
+verdict = client.request_verdict(case_id)   # live Nemotron by default
+trail = client.get_audit_trail(case_id)     # chain + checkpoint root
+```
+
+`examples/two_agents.py` runs a builder agent and an auditor agent
+through a full two-round dispute. The adversarial benchmark
+([BENCHMARK.md](BENCHMARK.md)) attacks the verification layer itself:
+tampered artifacts, inconsistent reports, irrelevant evidence, and
+prompt injection in metadata.
+
 ## Findings from building it
 
 - Nemotron reasoning tokens count against `max_tokens`. A 6000 cap
@@ -84,10 +105,10 @@ coin flip.
 
 ## Run it
 
-Python 3 standard library only. No dependencies. 37 tests.
+Python 3 standard library only. No dependencies. 40 tests.
 
 ```bash
-for t in spike stage1 stage2 stage3 stage4 hardening; do python3 tests/test_$t.py; done
+for t in spike stage1 stage2 stage3 stage4 hardening api; do python3 tests/test_$t.py; done
 python3 -m deadlock.cli list
 python3 -m deadlock.cli verify DLOCK-GRASS-240
 ```
