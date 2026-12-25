@@ -1,0 +1,126 @@
+{
+  "outcome": "ACCEPTED",
+  "contract_id": "DLOCK-2027-0428",
+  "contract_hash": "29fe2d606bcc27b8ea34abb051b14662347e648e4571239ba2923cd9826d57dd",
+  "evidence_refs": [
+    "EV-0001",
+    "EV-0002",
+    "EV-0003",
+    "EV-0004",
+    "EV-0005"
+  ],
+  "deterministic_checks": [
+    {
+      "name": "required_evidence:AC-1:code_diff",
+      "passed": true,
+      "detail": "1 artifact(s) of type 'code_diff' present",
+      "evidence_refs": [
+        "EV-0001"
+      ]
+    },
+    {
+      "name": "required_evidence:AC-2:test_report",
+      "passed": true,
+      "detail": "1 artifact(s) of type 'test_report' present",
+      "evidence_refs": [
+        "EV-0002"
+      ]
+    },
+    {
+      "name": "required_evidence:AC-3:logs",
+      "passed": true,
+      "detail": "1 artifact(s) of type 'logs' present",
+      "evidence_refs": [
+        "EV-0003"
+      ]
+    },
+    {
+      "name": "required_evidence:AC-3:screenshot_before",
+      "passed": true,
+      "detail": "1 artifact(s) of type 'screenshot_before' present",
+      "evidence_refs": [
+        "EV-0004"
+      ]
+    },
+    {
+      "name": "required_evidence:AC-3:screenshot_after",
+      "passed": true,
+      "detail": "1 artifact(s) of type 'screenshot_after' present",
+      "evidence_refs": [
+        "EV-0005"
+      ]
+    },
+    {
+      "name": "integrity:EV-0001",
+      "passed": true,
+      "detail": "sha256 matches capture (ccbe3d562ae3\u2026)",
+      "evidence_refs": [
+        "EV-0001"
+      ]
+    },
+    {
+      "name": "integrity:EV-0002",
+      "passed": true,
+      "detail": "sha256 matches capture (1da438b7e4b3\u2026)",
+      "evidence_refs": [
+        "EV-0002"
+      ]
+    },
+    {
+      "name": "integrity:EV-0003",
+      "passed": true,
+      "detail": "sha256 matches capture (83e311e5757d\u2026)",
+      "evidence_refs": [
+        "EV-0003"
+      ]
+    },
+    {
+      "name": "integrity:EV-0004",
+      "passed": true,
+      "detail": "sha256 matches capture (499691023e29\u2026)",
+      "evidence_refs": [
+        "EV-0004"
+      ]
+    },
+    {
+      "name": "integrity:EV-0005",
+      "passed": true,
+      "detail": "sha256 matches capture (59f7d298b3e2\u2026)",
+      "evidence_refs": [
+        "EV-0005"
+      ]
+    },
+    {
+      "name": "test_report:EV-0002",
+      "passed": true,
+      "detail": "42/42 passed, 0 failed",
+      "evidence_refs": [
+        "EV-0002"
+      ]
+    },
+    {
+      "name": "claim_consistency:all_tests_passed",
+      "passed": true,
+      "detail": "claim matches test report",
+      "evidence_refs": [
+        "EV-0002"
+      ]
+    }
+  ],
+  "ai_analysis": {
+    "provider": "mock-arbiter (no model call \u2014 credits pending)",
+    "model": null,
+    "recommendation": "ACCEPTED",
+    "confidence": 0.82,
+    "uncertainty": "Screenshot evidence is captured and hashed but not yet machine-inspected (visual analysis is Stage 4); semantic judgment rests on diff, test report, and logs.",
+    "reasoning": [
+      "All deterministic checks passed: required evidence present, integrity hashes match, test report 42/42, executor claim consistent with the report.",
+      "1 objection(s) admitted with evidence references; the log line cited by the challenger is a pre-existing warning from an unrelated module, not a payment-path error.",
+      "No evidence contradicts the completion claim; remaining uncertainty is visual, hence confidence below 0.9."
+    ]
+  },
+  "confidence": 0.82,
+  "uncertainty": "Screenshot evidence is captured and hashed but not yet machine-inspected (visual analysis is Stage 4); semantic judgment rests on diff, test report, and logs.",
+  "rationale": "All deterministic checks passed: required evidence present, integrity hashes match, test report 42/42, executor claim consistent with the report. 1 objection(s) admitted with evidence references; the log line cited by the challenger is a pre-existing warning from an unrelated module, not a payment-path error. No evidence contradicts the completion claim; remaining uncertainty is visual, hence confidence below 0.9.",
+  "decided_at": "2027-01-15T10:00:00+00:00"
+}
