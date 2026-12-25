@@ -75,6 +75,29 @@ def cross_check(extraction: dict, metadata: dict) -> list[dict]:
     checks.append({"field": "overall_result_line",
                    "expected": "contains ALL CHECKS PASSED", "seen": overall,
                    "match": "ALL CHECKS PASSED" in overall})
+    platform = str(extraction.get("platform") or "")
+    checks.append({"field": "platform", "expected": "Termux / ARM64",
+                   "seen": platform,
+                   "match": "termux" in platform.lower()
+                   and "arm64" in platform.lower()})
+    fallback = str(extraction.get("fallback_ratio") or "")
+    checks.append({"field": "fallback_ratio", "expected": "2/3",
+                   "seen": fallback, "match": "2/3" in fallback})
+    ulimit = str(extraction.get("out_of_claim_ulimit") or "")
+    checks.append({"field": "out_of_claim_ulimit",
+                   "expected": "mentions 32 KiB floor", "seen": ulimit,
+                   "match": "32" in ulimit})
+    # visible_failures: every flagged line must be a known informational
+    # marker explained in the case record notes. An unexplained failure
+    # line is a mismatch, never waved through.
+    known = ("out-of-claim", "leak enforcement fail: rss")
+    failures = extraction.get("visible_failures") or []
+    unexplained = [f for f in failures
+                   if not any(k in str(f).lower() for k in known)]
+    checks.append({"field": "visible_failures",
+                   "expected": "all flagged lines are known informational "
+                               "markers (see record notes)",
+                   "seen": failures, "match": not unexplained})
     return checks
 
 
