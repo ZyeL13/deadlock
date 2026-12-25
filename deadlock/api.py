@@ -49,19 +49,34 @@ class DeadlockClient:
             if registry_path.exists() else {}
         if actor in registry:
             raise FileExistsError(f"actor {actor} already registered")
-        registry[actor] = hashlib.sha256(secret.encode()).hexdigest()
-        registry_path.write_text(json.dumps(registry, indent=2) + "\n")
+        salt = hashlib.sha256(actor.encode()).hexdigest()[:16]
+        digest = hashlib.pbkdf2_hmac(
+            "sha256", secret.encode(), bytes.fromhex(salt), 200_000).hex()
+        registry[actor] = {"salt": salt, "pbkdf2": digest}
+        tmp = registry_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(registry, indent=2) + "\n")
+        tmp.replace(registry_path)
 
     def _verify_identity(self) -> None:
+        """Fail closed: role actions require a registered actor with a
+        matching secret. Unregistered assertion is not identity."""
         registry_path = self.store.root / "actors.json"
-        if not registry_path.exists() or self.actor is None:
-            return
-        registry = json.loads(registry_path.read_text())
-        expected = registry.get(self.actor)
-        if expected is None:
-            return
-        actual = hashlib.sha256((self.secret or "").encode()).hexdigest()
-        if not hmac.compare_digest(actual, expected):
+        registry = json.loads(registry_path.read_text()) \
+            if registry_path.exists() else {}
+        entry = registry.get(self.actor) if self.actor else None
+        if entry is None:
+            raise PermissionError(
+                f"actor {self.actor!r} is not registered; "
+                "role actions fail closed")
+        if isinstance(entry, dict):
+            actual = hashlib.pbkdf2_hmac(
+                "sha256", (self.secret or "").encode(),
+                bytes.fromhex(entry["salt"]), 200_000).hex()
+            ok = hmac.compare_digest(actual, entry["pbkdf2"])
+        else:  # legacy unsalted hash
+            actual = hashlib.sha256((self.secret or "").encode()).hexdigest()
+            ok = hmac.compare_digest(actual, entry)
+        if not ok:
             raise PermissionError(
                 f"identity verification failed for actor {self.actor!r}")
 
@@ -79,6 +94,9 @@ class DeadlockClient:
                         executor: str, challenger: str,
                         criteria: list[dict],
                         constraints: list[str] | None = None) -> dict:
+        if self.actor != executor:
+            raise PermissionError("contract creator must be the executor")
+        self._verify_identity()
         """criteria: [{"id": "AC-1", "description": "...",
                        "required_evidence": ["test_report"]}]"""
         contract = Contract(
@@ -117,6 +135,11 @@ class DeadlockClient:
         return objection.to_dict()
 
     def advance_round(self, case_id: str) -> dict:
+        contract = self.store.load_contract(case_id)
+        if self.actor not in (contract.executor, contract.challenger):
+            raise PermissionError("only a contract party may advance "
+                                  "the round")
+        self._verify_identity()
         protocol.advance_round(self.store, case_id)
         return self.store.load_json(case_id, "dispute.json")
 
