@@ -17,7 +17,10 @@ the index alone), history edits break the audit chain detectably.
 from __future__ import annotations
 
 import json
+import os
+import re
 import shutil
+import tempfile
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -27,6 +30,17 @@ from .contract import AcceptanceCriterion, Contract
 from .evidence import EvidenceRecord, sha256_hex
 
 DEFAULT_ROOT = Path(__file__).resolve().parent.parent / "data"
+
+# Identifiers become filesystem paths; anything outside this alphabet is
+# rejected so a hostile case/evidence id cannot traverse out of the store.
+_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+_FILE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.json$")
+
+
+def validate_id(value: str, kind: str = "id") -> str:
+    if not _ID_RE.match(value or "") or ".." in value:
+        raise ValueError(f"invalid {kind}: {value!r}")
+    return value
 
 
 def _now() -> str:
@@ -73,7 +87,7 @@ class CaseStore:
         (self.root / "cases").mkdir(parents=True, exist_ok=True)
 
     def case_dir(self, case_id: str) -> Path:
-        return self.root / "cases" / case_id
+        return self.root / "cases" / validate_id(case_id, "case id")
 
     def list_cases(self) -> list[str]:
         return sorted(p.name for p in (self.root / "cases").iterdir()
@@ -147,7 +161,7 @@ class CaseStore:
             id=f"EV-{len(index) + 1:04d}", type=type, source=source,
             sha256=digest, size_bytes=len(data),
             captured_at=captured_at or _now(), metadata=metadata or {})
-        (d / "evidence" / f"{record.id}.bin").write_bytes(data)
+        self._write_bytes(d / "evidence" / f"{record.id}.bin", data)
         index.append(record.to_dict())
         self._write_json(d / "evidence" / "index.json", index)
         audit = self.load_audit(case_id)
@@ -166,6 +180,7 @@ class CaseStore:
         return [EvidenceRecord(**r) for r in self._evidence_index(case_id)]
 
     def evidence_blob(self, case_id: str, evidence_id: str) -> bytes:
+        validate_id(evidence_id, "evidence id")
         return (self.case_dir(case_id) / "evidence"
                 / f"{evidence_id}.bin").read_bytes()
 
@@ -195,7 +210,34 @@ class CaseStore:
         return audit
 
     def _write_audit(self, case_dir: Path, audit: AuditTrail) -> None:
-        (case_dir / "audit.jsonl").write_text(audit.to_jsonl() + "\n")
+        self._write_bytes(case_dir / "audit.jsonl",
+                          (audit.to_jsonl() + "\n").encode())
+
+    # --- checkpoint ----------------------------------------------------
+    def checkpoint(self, case_id: str) -> dict:
+        """Root hash over contract + evidence + audit head. Publishing
+        this value outside the store (repo, demo, message) makes a
+        whole-history rewrite detectable: the recomputed root will not
+        match the published one."""
+        import hashlib
+        contract = self.load_contract(case_id)
+        audit = self.load_audit(case_id)
+        material = {
+            "case_id": case_id,
+            "contract_hash": contract.content_hash(),
+            # Hash the bytes on disk, not the index: rewriting an
+            # artifact (even with a matching index edit) changes the root.
+            "evidence": {r.id: sha256_hex(self.evidence_blob(case_id, r.id))
+                         for r in self.evidence_records(case_id)},
+            "audit_entries": len(audit.entries),
+            "audit_head": audit.entries[-1]["hash"] if audit.entries else None,
+        }
+        root = hashlib.sha256(json.dumps(
+            material, sort_keys=True).encode()).hexdigest()
+        return {**material, "root_hash": root}
+
+    def verify_checkpoint(self, case_id: str, published_root: str) -> bool:
+        return self.checkpoint(case_id)["root_hash"] == published_root
 
     def append_audit(self, case_id: str, event: str, payload: dict,
                      at: str | None = None) -> dict:
@@ -206,12 +248,35 @@ class CaseStore:
 
     # --- dispute / verdict (Stage 2/3 build on these) ------------------
     def save_json(self, case_id: str, name: str, payload: dict) -> None:
+        if not _FILE_RE.match(name or "") or ".." in name:
+            raise ValueError(f"invalid file name: {name!r}")
         self._write_json(self.case_dir(case_id) / name, payload)
 
     def load_json(self, case_id: str, name: str) -> dict | None:
+        if not _FILE_RE.match(name or "") or ".." in name:
+            raise ValueError(f"invalid file name: {name!r}")
         p = self.case_dir(case_id) / name
         return json.loads(p.read_text()) if p.exists() else None
 
     @staticmethod
-    def _write_json(path: Path, payload) -> None:
-        path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
+    def _write_bytes(path: Path, data: bytes) -> None:
+        """Atomic write: temp file in the same directory, fsync, rename.
+        A crash mid-write never leaves a torn artifact behind."""
+        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-")
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(data)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, path)
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+
+    @classmethod
+    def _write_json(cls, path: Path, payload) -> None:
+        cls._write_bytes(
+            path, (json.dumps(payload, indent=2, sort_keys=True) + "\n").encode())
