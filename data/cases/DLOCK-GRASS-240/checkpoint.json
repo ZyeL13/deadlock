@@ -8,7 +8,15 @@
     "EV-0004": "ba6d88dc6c1bcdf0db2feb12ed101438cebd575a0b95b7a30ed2465187c177a9",
     "EV-0005": "390efefcd2a6172303c89cc045b1d1509c4c4f9dc72d2cf491e5b5ddaa4e349f"
   },
+  "artifacts": {
+    "dispute.json": "70b639d7b697c22aab08a96a8f0b2502f4a488162d7f5ae566727e9d1350eb54",
+    "verification.json": "1b5805806770359edb54eaf1516c1aeb93facdde897cb1455bebb01dc809e572",
+    "verdict.json": "3453fb155ea72b22c6f6b1128558fc727c8bf805df8e24cec14e73648d998c6c",
+    "visual_inspection.json": "1984e5488dc52144b557850b945dca3e1c15520b8a29ffdf8dd8111824db11f0",
+    "notes.json": "ad115da1d8eeaed21bb29c69296bd35607b5f9615e19f3a6db54509b88408db8"
+  },
   "audit_entries": 16,
   "audit_head": "113781ed49d49177a4d53e2b1528c3176fa2e4329dfcff58021874d23ac04a37",
-  "root_hash": "15b8418b4cf13215c1fac5e9b87ef8955ccb54bdf208452fac61d93f88813064"
+  "audit_chain_valid": true,
+  "root_hash": "66ea15090021add13b0fd60fed044efb6f11205295ecac9a35ba0bbb74cbcb0d"
 }
