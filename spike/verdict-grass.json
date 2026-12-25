@@ -1,0 +1,87 @@
+{
+  "outcome": "NEEDS EVIDENCE",
+  "contract_id": "DLOCK-GRASS-240",
+  "contract_hash": "d69105b70f599f6db1769dd1c7d59a3b2bd703d78697d62c9b7546aba4159fc3",
+  "evidence_refs": [
+    "EV-0001",
+    "EV-0002",
+    "EV-0003"
+  ],
+  "deterministic_checks": [
+    {
+      "name": "required_evidence:AC-1:code_diff",
+      "passed": true,
+      "detail": "1 artifact(s) of type 'code_diff' present",
+      "evidence_refs": [
+        "EV-0001"
+      ]
+    },
+    {
+      "name": "required_evidence:AC-2:test_report",
+      "passed": true,
+      "detail": "1 artifact(s) of type 'test_report' present",
+      "evidence_refs": [
+        "EV-0002"
+      ]
+    },
+    {
+      "name": "required_evidence:AC-3:phone_verification",
+      "passed": false,
+      "detail": "missing required evidence type 'phone_verification' for criterion AC-3",
+      "evidence_refs": []
+    },
+    {
+      "name": "required_evidence:AC-4:audit_report",
+      "passed": true,
+      "detail": "1 artifact(s) of type 'audit_report' present",
+      "evidence_refs": [
+        "EV-0003"
+      ]
+    },
+    {
+      "name": "integrity:EV-0001",
+      "passed": true,
+      "detail": "sha256 matches capture (a3da6174c726\u2026)",
+      "evidence_refs": [
+        "EV-0001"
+      ]
+    },
+    {
+      "name": "integrity:EV-0002",
+      "passed": true,
+      "detail": "sha256 matches capture (929ee75766d3\u2026)",
+      "evidence_refs": [
+        "EV-0002"
+      ]
+    },
+    {
+      "name": "integrity:EV-0003",
+      "passed": true,
+      "detail": "sha256 matches capture (65701d0abc81\u2026)",
+      "evidence_refs": [
+        "EV-0003"
+      ]
+    },
+    {
+      "name": "test_report:EV-0002",
+      "passed": true,
+      "detail": "259/259 passed, 0 failed",
+      "evidence_refs": [
+        "EV-0002"
+      ]
+    },
+    {
+      "name": "claim_consistency:all_tests_passed",
+      "passed": true,
+      "detail": "claim matches test report",
+      "evidence_refs": [
+        "EV-0002"
+      ]
+    }
+  ],
+  "ai_analysis": null,
+  "confidence": 1.0,
+  "uncertainty": "None about the missing evidence. Whether v2.4.0 actually passes on the phone is unknown until run.",
+  "rationale": "Deterministic verification failed: missing required evidence type 'phone_verification' for criterion AC-3. Everything else checks out \u2014 commit diff present and hashed, recorded counts 259/259 consistent with the builder claim, residual LOWs dispositioned in \u00a750. Acceptance requires the phone gate output (banner v2.4.0, Rust 238, Go 21, harness 573/573 rss) captured as evidence. The arbiter was not consulted: missing evidence is a fact, not a semantic dispute.",
+  "decided_at": "2026-12-21T00:10:00+07:00"
+}
