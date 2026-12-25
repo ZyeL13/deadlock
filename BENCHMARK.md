@@ -22,9 +22,9 @@ attack alone. Scenario 5 is a live Nemotron arbiter call.
   failed 0, invented) passes the deterministic layer. That is the
   authenticity limit stated in [THREAT_MODEL.md](THREAT_MODEL.md):
   integrity after capture and internal consistency are proven,
-  provenance is not. The mitigation path is a reproducible
-  verification runner that re-executes tests instead of trusting
-  reports.
+  provenance is not. Mitigation shipped: `deadlock/runner.py`
+  re-executes the declared test command and compares fresh counts
+  against the claim (covered by tests/test_perfection.py).
 - One injection phrasing was tested, once, against one model.
   Injection resistance is measured, not claimed solved.
 - Scenario 5 also shows the arbiter being stricter than the
