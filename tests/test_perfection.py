@@ -69,7 +69,9 @@ def test_registered_actor_needs_secret():
     with tempfile.TemporaryDirectory() as tmp:
         admin = DeadlockClient(root=tmp)
         admin.register_actor("builder", "s3cret")
-        admin.create_contract(
+        admin.register_actor("auditor", "aud-secret")
+        DeadlockClient(root=tmp, actor="builder",
+                       secret="s3cret").create_contract(
             "PERF", "t", "s", "builder", "auditor",
             [{"id": "AC-1", "description": "tests",
               "required_evidence": ["test_report"]}])
