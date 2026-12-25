@@ -84,10 +84,10 @@ coin flip.
 
 ## Run it
 
-Python 3 standard library only. No dependencies. 33 tests.
+Python 3 standard library only. No dependencies. 37 tests.
 
 ```bash
-for t in spike stage1 stage2 stage3 stage4; do python3 tests/test_$t.py; done
+for t in spike stage1 stage2 stage3 stage4 hardening; do python3 tests/test_$t.py; done
 python3 -m deadlock.cli list
 python3 -m deadlock.cli verify DLOCK-GRASS-240
 ```
@@ -99,6 +99,16 @@ export NEBIUS_API_KEY=...   # your own key, never committed
 ```
 
 The forensic UI is static: serve `ui/` with any web server.
+
+## Threat model
+
+[THREAT_MODEL.md](THREAT_MODEL.md) states what is proven and what is
+not: integrity after capture, not authenticity before it; consistency
+of test reports, not re-execution; tamper-evident history, with the
+flagship case checkpoint root published here so a whole-history
+rewrite is detectable:
+
+`DLOCK-GRASS-240` root: `15b8418b4cf13215c1fac5e9b87ef8955ccb54bdf208452fac61d93f88813064`
 
 ## Honest limitations
 
