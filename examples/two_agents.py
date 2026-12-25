@@ -29,7 +29,9 @@ def main():
     live = "--live" in sys.argv
     arbiter = None if live else FAKE_ARBITER
     with tempfile.TemporaryDirectory() as tmp:
-        client = DeadlockClient(root=tmp)
+        builder = DeadlockClient(root=tmp, actor="builder-agent")
+        auditor = DeadlockClient(root=tmp, actor="auditor-agent")
+        client = builder
 
         # Contract agreed before work starts.
         client.create_contract(
@@ -51,20 +53,19 @@ def main():
         print(f"builder submitted {report['id']} (test_report)")
 
         # Auditor disputes: phone proof is missing.
-        client.raise_dispute(
+        builder.raise_dispute(
+            "DEMO-001", claims=["export feature shipped and verified"])
+        auditor.object(
             "DEMO-001",
-            claims=["export feature shipped and verified"],
-            objections=[{
-                "statement": "No phone verification evidence exists; "
-                             "AC-2 is unproven.",
-                "evidence_refs": [report["id"]],
-            }])
+            "No phone verification evidence exists; AC-2 is unproven.",
+            [report["id"]])
         verdict = client.request_verdict("DEMO-001", arbiter=arbiter)
         print(f"round 1 verdict: {verdict['outcome']} "
               f"(arbiter consulted: {verdict['ai_analysis'] is not None})")
 
         # Builder produces the missing evidence; new verdict requested.
-        shot = client.submit_evidence(
+        builder.advance_round("DEMO-001")
+        shot = builder.submit_evidence(
             "DEMO-001", "phone_verification",
             b"\xff\xd8phone-screenshot-bytes", source="builder-agent phone")
         print(f"builder submitted {shot['id']} (phone_verification)")
