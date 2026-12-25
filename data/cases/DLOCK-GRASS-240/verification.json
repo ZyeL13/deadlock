@@ -1,0 +1,128 @@
+{
+  "all_passed": true,
+  "case_id": "DLOCK-GRASS-240",
+  "checks": [
+    {
+      "detail": "1 artifact(s) of type 'code_diff' present",
+      "evidence_refs": [
+        "EV-0001"
+      ],
+      "name": "required_evidence:AC-1:code_diff",
+      "passed": true
+    },
+    {
+      "detail": "1 artifact(s) of type 'test_report' present",
+      "evidence_refs": [
+        "EV-0002"
+      ],
+      "name": "required_evidence:AC-2:test_report",
+      "passed": true
+    },
+    {
+      "detail": "1 artifact(s) of type 'phone_verification' present",
+      "evidence_refs": [
+        "EV-0004"
+      ],
+      "name": "required_evidence:AC-3:phone_verification",
+      "passed": true
+    },
+    {
+      "detail": "2 artifact(s) of type 'audit_report' present",
+      "evidence_refs": [
+        "EV-0003",
+        "EV-0005"
+      ],
+      "name": "required_evidence:AC-4:audit_report",
+      "passed": true
+    },
+    {
+      "detail": "sha256 matches capture (a3da6174c726\u2026)",
+      "evidence_refs": [
+        "EV-0001"
+      ],
+      "name": "integrity:EV-0001",
+      "passed": true
+    },
+    {
+      "detail": "sha256 matches capture (929ee75766d3\u2026)",
+      "evidence_refs": [
+        "EV-0002"
+      ],
+      "name": "integrity:EV-0002",
+      "passed": true
+    },
+    {
+      "detail": "sha256 matches capture (f8eeadd7c6c3\u2026)",
+      "evidence_refs": [
+        "EV-0003"
+      ],
+      "name": "integrity:EV-0003",
+      "passed": true
+    },
+    {
+      "detail": "sha256 matches capture (ba6d88dc6c1b\u2026)",
+      "evidence_refs": [
+        "EV-0004"
+      ],
+      "name": "integrity:EV-0004",
+      "passed": true
+    },
+    {
+      "detail": "sha256 matches capture (390efefcd2a6\u2026)",
+      "evidence_refs": [
+        "EV-0005"
+      ],
+      "name": "integrity:EV-0005",
+      "passed": true
+    },
+    {
+      "detail": "259/259 passed, 0 failed",
+      "evidence_refs": [
+        "EV-0002"
+      ],
+      "name": "test_report:EV-0002",
+      "passed": true
+    },
+    {
+      "detail": "claim matches test report",
+      "evidence_refs": [
+        "EV-0002"
+      ],
+      "name": "claim_consistency:all_tests_passed",
+      "passed": true
+    }
+  ],
+  "contract_hash": "d69105b70f599f6db1769dd1c7d59a3b2bd703d78697d62c9b7546aba4159fc3",
+  "contract_version": 1,
+  "evidence": [
+    {
+      "id": "EV-0001",
+      "sha256": "a3da6174c72607543fd7b25eb591f05fe30c0d75e6a3263664ab0b5913111525",
+      "type": "code_diff"
+    },
+    {
+      "id": "EV-0002",
+      "sha256": "929ee75766d34bd7c9b0cde2acfa91826d78530b21e8d7a2284b113b3b1e027f",
+      "type": "test_report"
+    },
+    {
+      "id": "EV-0003",
+      "sha256": "f8eeadd7c6c3be7c4ac88b2a0c09411c71d4332e3ea2442444efd77dbc403c4b",
+      "type": "audit_report"
+    },
+    {
+      "id": "EV-0004",
+      "sha256": "ba6d88dc6c1bcdf0db2feb12ed101438cebd575a0b95b7a30ed2465187c177a9",
+      "type": "phone_verification"
+    },
+    {
+      "id": "EV-0005",
+      "sha256": "390efefcd2a6172303c89cc045b1d1509c4c4f9dc72d2cf491e5b5ddaa4e349f",
+      "type": "audit_report"
+    }
+  ],
+  "passed": 11,
+  "report_hash": "135bf5d2dca035d2c80d3205c2dcf20f7789857719a5bf38f1fa25e07d6c9d36",
+  "total": 11,
+  "verified_at": "2026-12-24T19:11:17.473624+00:00"
+}
