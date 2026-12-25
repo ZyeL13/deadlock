@@ -1,0 +1,5 @@
+{
+  "medium_findings_disposition": "External audit PASS WITH WARNINGS, 0 HIGH, 2 MEDIUM (write_file special-file replacement; FIFO read block). Owner authorized fix plus speed package as v2.4.1 on 2026-12-21; fix not yet applied or re-audited at verdict time.",
+  "phone_gate_markers": "OUT-OF-CLAIM 32 KiB and fallback 2/3 are expected pass markers defined in BUILD-REPORT section 50: below the platform startup floor the trivial program cannot start, so the fallback assertion is out of claim at that size; 2/3 fallback assertions ran and passed. Screenshot overall line: RESULT: ALL CHECKS PASSED.",
+  "round_history": "Round 1 NEEDS EVIDENCE (phone gate evidence absent). Round 2 evidence submitted and hashed."
+}
