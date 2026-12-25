@@ -34,8 +34,10 @@ def rerun_tests(store: CaseStore, case_id: str, command: list[str],
     proc = subprocess.run(command, cwd=cwd, capture_output=True,
                           text=True, timeout=timeout)
     output = proc.stdout + proc.stderr
-    fresh = [{"passed": int(a), "total": int(b)}
-             for a, b in _COUNT_RE.findall(output)]
+    # Dedupe identical count lines: echoing a result line must not
+    # double-count it.
+    seen = dict.fromkeys(_COUNT_RE.findall(output))
+    fresh = [{"passed": int(a), "total": int(b)} for a, b in seen]
     fresh_total = sum(f["total"] for f in fresh)
     fresh_passed = sum(f["passed"] for f in fresh)
 
@@ -48,7 +50,7 @@ def rerun_tests(store: CaseStore, case_id: str, command: list[str],
             except (ValueError, UnicodeDecodeError):
                 claimed = None
     matches_claim = bool(
-        claimed and fresh_total > 0
+        proc.returncode == 0 and claimed and fresh_total > 0
         and claimed.get("total") == fresh_total
         and claimed.get("passed") == fresh_passed
         and claimed.get("failed") == fresh_total - fresh_passed)
