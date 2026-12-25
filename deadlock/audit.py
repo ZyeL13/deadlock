@@ -34,13 +34,19 @@ class AuditTrail:
 
     def verify_chain(self) -> bool:
         prev_hash = GENESIS
-        for entry in self.entries:
-            if entry["prev_hash"] != prev_hash:
-                return False
-            body = {k: entry[k] for k in ("seq", "at", "event", "payload", "prev_hash")}
-            canonical = json.dumps(body, sort_keys=True, separators=(",", ":"))
-            if hashlib.sha256(canonical.encode()).hexdigest() != entry["hash"]:
-                return False
+        for i, entry in enumerate(self.entries, start=1):
+            try:
+                if entry["prev_hash"] != prev_hash or entry["seq"] != i:
+                    return False
+                body = {k: entry[k] for k in
+                        ("seq", "at", "event", "payload", "prev_hash")}
+                canonical = json.dumps(body, sort_keys=True,
+                                       separators=(",", ":"))
+                if hashlib.sha256(canonical.encode()).hexdigest() \
+                        != entry["hash"]:
+                    return False
+            except (KeyError, TypeError):
+                return False  # malformed entry: broken, not a crash
             prev_hash = entry["hash"]
         return True
 
