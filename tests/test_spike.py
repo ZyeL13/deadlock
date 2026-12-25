@@ -66,6 +66,9 @@ def test_vault_detects_tamper():
 
 
 def test_grass_real_case_needs_phone_evidence():
+    from pathlib import Path
+    if not (Path.home() / 'workspace/grass').exists():
+        raise SkipTest('requires builder Grass workspace; flagship case data ships in data/')
     from spike.case_grass import run_grass_case
     verdict, audit = run_grass_case()
     assert verdict.outcome == "NEEDS EVIDENCE"
@@ -107,6 +110,9 @@ def test_phone_gate_capture_accepts_complete_output_verbatim():
 
 
 def test_grass_round2_accepted_with_warnings():
+    from pathlib import Path
+    if not (Path.home() / 'workspace/grass').exists():
+        raise SkipTest('requires builder Grass workspace; flagship case data ships in data/')
     from spike.case_grass import run_grass_case_round2
     verdict, audit = run_grass_case_round2()
     assert verdict.outcome == "ACCEPTED"
@@ -125,9 +131,25 @@ def test_token_factory_arbiter_requires_key():
         pass
 
 
+class SkipTest(Exception):
+    pass
+
+
 if __name__ == "__main__":
-    tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
-    for test in tests:
-        test()
-        print(f"PASS {test.__name__}")
-    print(f"\n{len(tests)}/{len(tests)} tests passed")
+    tests = [(k, v) for k, v in sorted(globals().items())
+             if k.startswith("test_")]
+    passed = skipped = failed = 0
+    for name, test in tests:
+        try:
+            test()
+            passed += 1
+            print(f"PASS {name}")
+        except SkipTest as e:
+            skipped += 1
+            print(f"SKIP {name}: {e}")
+        except Exception as e:
+            failed += 1
+            print(f"FAIL {name}: {e}")
+    print(f"\n{passed}/{len(tests)} tests passed"
+          + (f" ({skipped} skipped)" if skipped else ""))
+    raise SystemExit(1 if failed else 0)
