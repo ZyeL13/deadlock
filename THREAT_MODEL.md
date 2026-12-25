@@ -52,11 +52,13 @@ must state the limits of its own evidence.
   capture and that their content is consistent with the claims, not
   that the depicted event truly happened. Provenance (device
   attestation, signed capture) is future work.
-- **Test report truth.** Verification checks that a test report is
-  internally consistent (passed == total, failed == 0) and matches
-  the contract criteria. It does not re-run the tests. The flagship
-  case records `fresh_run: false` openly. A reproducible verification
-  runner is on the roadmap.
+- **Test report truth, unless re-run.** Consistency checks alone do
+  not prove a report. `deadlock/runner.py` re-executes a declared
+  test command (supplied by the caller, never taken from evidence
+  content) and compares fresh counts against the claimed report; a
+  fabricated consistent report fails that comparison. The flagship
+  case records `fresh_run: false` openly because its counts came
+  from the build report, not a DEADLOCK re-run.
 - **Arbiter correctness.** The arbiter is one model at temperature 0;
   its confidence varies between runs and is not a calibrated
   probability. Schema validation and deterministic gating bound the
@@ -70,9 +72,12 @@ must state the limits of its own evidence.
   was published externally, the store owner can rewrite history
   consistently. Publish the checkpoint (repo, demo, signed message)
   at verdict time.
-- **Availability and multi-tenancy.** Single-node file store, no
-  auth, no locking beyond atomic writes. Not yet safe to expose to
-  untrusted network callers.
+- **Availability and multi-tenancy.** Single-node file store with
+  per-case file locking and atomic writes; concurrent writers on one
+  host serialize safely. Actor identity uses registered shared
+  secrets (hashed at rest), not public-key signatures, and there is
+  no network transport. Not yet safe to expose to untrusted network
+  callers.
 
 ## Design stance
 
