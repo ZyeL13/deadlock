@@ -14,7 +14,7 @@ FAKE = lambda s: {"outcome": "ACCEPTED", "confidence": 0.9,
 
 
 def make_client(tmp):
-    client = DeadlockClient(root=tmp)
+    client = DeadlockClient(root=tmp, actor="builder")
     client.create_contract(
         "API-1", "t", "s", "builder", "auditor",
         [{"id": "AC-1", "description": "tests",
@@ -29,8 +29,9 @@ def test_full_flow():
             "API-1", "test_report",
             json.dumps({"total": 5, "passed": 5, "failed": 0}).encode(),
             source="ci")
-        client.raise_dispute("API-1", ["done"], objections=[{
-            "statement": "prove it", "evidence_refs": [ev["id"]]}])
+        client.raise_dispute("API-1", ["done"])
+        auditor = DeadlockClient(root=tmp, actor="auditor")
+        auditor.object("API-1", "prove it", [ev["id"]])
         verdict = client.request_verdict("API-1", arbiter=FAKE)
         assert verdict["outcome"] == "ACCEPTED"
         trail = client.get_audit_trail("API-1")
@@ -40,9 +41,10 @@ def test_full_flow():
 def test_objection_must_reference_real_evidence():
     with tempfile.TemporaryDirectory() as tmp:
         client = make_client(tmp)
+        client.raise_dispute("API-1", ["done"])
+        auditor = DeadlockClient(root=tmp, actor="auditor")
         try:
-            client.raise_dispute("API-1", ["done"], objections=[{
-                "statement": "trust me", "evidence_refs": ["EV-9999"]}])
+            auditor.object("API-1", "trust me", ["EV-9999"])
             raise AssertionError("unknown evidence ref admitted")
         except ValueError:
             pass
@@ -57,6 +59,22 @@ def test_missing_evidence_blocks_acceptance():
         assert verdict["ai_analysis"] is None
 
 
+def test_role_authorization_enforced():
+    with tempfile.TemporaryDirectory() as tmp:
+        client = make_client(tmp)
+        auditor = DeadlockClient(root=tmp, actor="auditor")
+        stranger = DeadlockClient(root=tmp, actor="mallory")
+        for bad_client, fn in (
+                (auditor, lambda c: c.submit_evidence(
+                    "API-1", "test_report", b"{}", "x")),
+                (client, lambda c: c.object("API-1", "self-object", [])),
+                (stranger, lambda c: c.raise_dispute("API-1", ["done"]))):
+            try:
+                fn(bad_client)
+                raise AssertionError("unauthorized role action admitted")
+            except PermissionError:
+                pass
+
 if __name__ == "__main__":
     tests = [(n, f) for n, f in sorted(globals().items())
              if n.startswith("test_")]
@@ -70,3 +88,4 @@ if __name__ == "__main__":
             print(f"FAIL {name}: {e}")
     print(f"\n{len(tests) - failed}/{len(tests)} tests passed")
     raise SystemExit(1 if failed else 0)
+
