@@ -1,0 +1,29 @@
+{
+  "contract_id": "DLOCK-GRASS-240",
+  "current_round": 2,
+  "executor_claims": [
+    "Grass v2.4.0 shipped: usable pack implemented, all tests passed (259 tests: 238 Rust + 21 Go, harness 573/573), residual v2.3.2 parser LOWs closed."
+  ],
+  "max_rounds": 3,
+  "objections": [
+    {
+      "by": "Grass auditor agent",
+      "evidence_refs": [
+        "EV-0003"
+      ],
+      "id": "OBJ-001",
+      "round": 1,
+      "statement": "Phone v2.4.0 NOT VERIFIED (BUILD-REPORT \u00a750). The target platform is Android/Termux and the phone gate is part of done \u2014 v2.3.1 exists precisely because that gate went red on v2.3.0. No phone evidence, no acceptance."
+    },
+    {
+      "by": "Grass auditor agent",
+      "evidence_refs": [
+        "EV-0005"
+      ],
+      "id": "OBJ-002",
+      "round": 2,
+      "statement": "External audit: PASS WITH WARNINGS, no HIGH, but two MEDIUM file findings \u2014 write_file can replace a special file/device node in a writable directory, and reading a FIFO blocks forever. Acceptance must not pretend these do not exist."
+    }
+  ],
+  "status": "open"
+}
