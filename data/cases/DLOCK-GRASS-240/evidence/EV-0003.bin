@@ -1,0 +1,877 @@
+## 50. Usable pack — args/env/file/sleep/strings/headers (v2.4.0, 2026-12-20)
+
+Owner decision (2026-12-20 23:24 WIB): skip ahead to what
+can actually build something, without Sol (Xingchi
+policy_denied via OpenCode; brief
+grass-v24-usable-pack-brief.md, scope as-is). Base
+6d8a5ad (v2.3.2 + README rewrite; phone v2.3.2 GREEN
+2026-12-20, re-audit PASS WITH WARNINGS, no HIGH/MEDIUM).
+
+API (all keywords, type errors name the fix):
+- `args()` array of strings, no program name, fresh array
+  per call (wrapper records argc/argv for the runtime).
+- `env(name)` string or "" when unset; Grass cannot set
+  env vars; no error message echoes path/content/env.
+- `read_file(path)` JSON {"ok":true,"content":...} /
+  {"error":...}; 4 MiB cap (error, not truncation), valid
+  UTF-8 no NUL, content owned by the JSON tree, not
+  interned.
+- `write_file(path, content)` JSON {"ok":true} /
+  {"error":...}; 16 MiB cap, atomic temp-in-same-dir +
+  fsync + rename, existing permissions preserved, new
+  file 0600, rename replaces a symlink itself, no path
+  sandbox (user's own permissions, stated).
+- `sleep_ms(n)` clamps 0..=60000, returns clamped value.
+- `concat` (16 MiB result cap, clean exit), `contains`,
+  `starts_with`, `trim` (ASCII), `to_int` JSON
+  {"ok":true,"value":n} / {"error":...} (whitespace/sign
+  allowed, fraction/out-of-range error values,
+  pre-multiply bound, no wraparound).
+- `http_get_h(url, headers)` /
+  `http_post_json_h(url, body, headers)`, headers a map
+  of strings: <=64 headers, 16 KiB total, token names,
+  no CR/LF/control in values, reserved framing headers
+  refused, values never echoed in errors, Authorization
+  stripped on cross-origin (host or port) redirect.
+  https-only, verification always on, bounds unchanged.
+- No shell exec, no float, no insecure flag.
+String results (env/concat/trim/args elements) interned,
+bounded by distinct strings; container results (args
+array, JSON trees) exact RC. Embedded C runtime
+sys_runtime.c linked only for programs using it, libc
+only. Example examples/usable.grass (brief example;
+compile-verified here, loopback-run in tests).
+
+Residual v2.3.2 parser LOWs closed: header lines counted
+by raw length and NUL rejected (6 MB NUL shape now an
+error); Content-Length pre-multiply bound (2^64+4 and
+wrap-equivalent duplicates rejected); NUL truncation in
+CL/TE/status rejected with the line; space-before-colon
+and other malformed field shapes rejected instead of
+EOF framing; TE parameters ("chunked; x=1") accepted;
+chunk-size accumulation stops over cap. Redirect header
+cap is per response (documented). Phone v2.3.2 GREEN
+recorded in README/TERMUX/ROADMAP/OWNERSHIP §19.
+-fanalyzer claim corrected: the v2.3.2 commit claim of
+zero warnings does not reproduce; measured here with
+`gcc -fanalyzer -c` (gcc 13.3.0): json_runtime.c 4,
+http_runtime.c 9, sys_runtime.c 0 warnings (the
+xstrndup/buf_push false-positive family). `gcc -Wall
+-Wextra` is zero on all three runtimes.
+
+Tests first: 6 new tests (usable_args_env_and_string_
+builtins, usable_file_roundtrip_errors_and_caps,
+usable_sleep_and_to_int, usable_type_errors_name_the_
+fix, usable_rc_loop_does_not_leak,
+http_headers_brief_example_and_parser_residuals) all
+failed at base 6d8a5ad (0 passed / 6 failed), pass fixed.
+Harness +4 deterministic corpus programs (usable_*.grass,
+oracle-modelled string/to_int/sleep-clamp; args/env/file/
+HTTP host-dependent, outside the bound): 573 programs.
+
+Counts: 259 tests (238 Rust + 21 Go), harness 573/573
+VA (test.sh green quiet) and forced RSS, leak-allowed 0.
+clippy -D warnings / vet / gofmt / fmt clean.
+Phone v2.4.0 NOT VERIFIED: expect banner v2.4.0, Rust
+238, Go 21, harness 573/573 `rss`, OUT-OF-CLAIM at
+32 KiB, fallback asserted 2/3.
+
+## 51. Audit v2.4.0 fix + test-speed package (v2.4.1, 2026-12-21)
+
+Phone v2.4.0 GREEN recorded (2026-12-21 screenshot: banner
+v2.4.0, Rust 238/0/0 in 135.92s, Go 21, harness RSS
+573/573 in 139.0s, OUT-OF-CLAIM at 32 KiB, asserted 2/3).
+Independent audit PASS WITH WARNINGS, no HIGH, two MEDIUM
++ LOWs. Dispositions:
+- MEDIUM F-file-1 FIXED: write_file lstat-gates the target
+  before any temp file exists; an existing non-regular,
+  non-symlink target (FIFO/device/directory/socket) is an
+  error value, so rename never replaces a device node.
+  Symlinks are still replaced themselves, now at 0600
+  (target mode no longer inherited, closing the LOW).
+  Residual race (path swapped between check and rename by
+  another process) stated in sys_runtime.c header.
+- MEDIUM FIFO read FIXED: read_file opens O_NONBLOCK and
+  fstat-gates S_ISREG; special files are an error value,
+  never a block.
+- LOW env/args non-UTF8 FIXED: invalid UTF-8 reads as ""
+  at ingress; the string invariant holds for external
+  bytes.
+- LOW credential headers: Proxy-Authorization now stripped
+  cross-origin like Authorization; X-Api-Key-class headers
+  documented in README as caller responsibility, forwarded.
+- LOW TE parameters FIXED: "chunked; <garbage>" rejects;
+  parameters validated as token[=token|quoted-string].
+- LOW trim/to_int FIXED: \v and \f are whitespace, matching
+  the README's "ASCII whitespace".
+- LOW 239-255-char names FIXED: temp name is short and
+  target-independent (same directory), 250-char name
+  writable in test.
+- LOW docs FIXED: JSON producers stated (parse/HTTP/file/
+  to_int, no constructors), test.sh harness comment 573,
+  durability wording (dir fsync best-effort, power-loss
+  rename not guaranteed), concat-in-loop O(n^2) stated,
+  write-cap-via-concat unreachability stated, hardlink/
+  xattr/setuid/temp-litter/4MiB-retention stated.
+- Kept by design, documented: no path sandbox, intern
+  bounds, concat >16MiB clean exit.
+
+Speed package 1+2+3+4 (user-approved, phone-measured
+2026-12-21: Rust thread2 135.9s -> thread4 111.5s,
+harness jobs2 139.0s -> jobs4 103.3s): test.sh defaults
+GRASS_TEST_THREADS=4 and harness --jobs 4 (enumerate.py
+default 4 too); harness LPT scheduling (leak/corpus/
+negative/enum) so the pool tail is short programs;
+big-frame tests 40k/60k -> 20k/20k locals (frame 160 KiB
+still 2.5x the 64 KiB fallback budget at ulimit -s 512,
+same assertions); property_ownership_sentinels sharded
+x5 (same 115 cases/seed/shapes, RNG replay per shard).
+No gate weakened: skip/ignored/leak/timing gates intact,
+exact counts asserted. VM: Rust stage 33.49s (was ~50s
+thread4 pre-package in the bottleneck analysis), harness
+VA 39.6s (was 46.6s jobs4), forced RSS 47.2s.
+
+Tests first: audit241_special_files_and_utf8_ingress
+failed at base 81cf7a5 (FIFO read hung, killed at the 15s
+capture deadline), passes fixed; http_headers test
+extended (TE garbage-param error, Proxy-Authorization
+echo same-origin; cross-origin strip shares the
+Authorization code path, auditor matrix re-checks it).
+Counts: 264 tests (243 Rust + 21 Go; +1 audit241, +4
+sentinel shards), harness 573/573 VA (test.sh green
+quiet) and forced RSS, leak-allowed 0. clippy
+-D warnings / vet / gofmt / fmt clean; gcc -Wall -Wextra
+zero on all three C runtimes.
+Phone v2.4.1 NOT VERIFIED: expect banner v2.4.1, Rust
+243, Go 21, harness 573/573 `rss`, OUT-OF-CLAIM at
+32 KiB, asserted 2/3.
+
+## 52. Stable usable + fallback probe consistency (v3.0.0, 2026-12-21)
+
+Phone v2.4.1 gate RED recorded (2026-12-21 screenshot:
+Rust 242/243 in 81.61s at the new default threads=4;
+audit221_recursion_fallback_forced_inline_no_skip panicked
+at ulimit -s 32, left -1 (signal) right 1, empty
+stdout/stderr). Diagnosis: the documented near-floor
+nondeterminism with one sample each side — the single
+trivial probe started at 32 KiB, then the deep run died by
+signal before any in-program guard could report, below
+bionic's startup floor under load. The claim scope was
+already honest (below the floor is outside the claim,
+OUT-OF-CLAIM loud); the test's one-sample probe was the
+weak link, not the guard.
+
+Fix, without weakening: "demonstrably starts" now means
+starts consistently. At 64/32 KiB the trivial probe must
+pass 5/5 before the size is asserted; any inconsistent
+probe is OUT-OF-CLAIM (loud in the quiet gate, not counted
+as asserted). A deep-run death at those sizes triggers 5
+re-probes plus one deep retry: inconsistent re-probes =
+OUT-OF-CLAIM (floor moved under load); clean retry with
+reliable probes = asserted with a warning line visible in
+the quiet summary; reliable probes (5/5 + 5/5) with
+repeated deep death = FAIL, never laundered into
+out-of-claim. 512 KiB is unchanged and strict: single
+probe, single deep run, always asserted, no retry
+forgiveness. The verdict table is a pure function
+(fallback_verdict) unit-tested by
+audit242_fallback_verdict_logic (512 strictness,
+inconsistent-probe out-of-claim, flake-asserted,
+reliable-probe repeated-death fail). Fail-at-base is
+honest but phone-only: the flake does not reproduce on
+glibc (32 KiB asserts 3/3 in the VM before and after);
+the unit test pins the logic the phone run exercised,
+and the old one-sample logic fails the new table by
+construction (probe-pass + deep-death was an unconditional
+assert). Asserted-count line and skip gate unchanged.
+
+v3.0.0 also declares the surface stable and usable
+(user decision, 2026-12-21): grammar + builtin set as of
+the usable pack (v2.4.0) are the stable surface;
+breaking changes to grammar, builtin signatures, or
+semantics ship only as a new major; additions may land
+in minors; honest limits unchanged. No new features in
+this release beyond the probe fix and its unit test.
+
+Counts: 265 tests (244 Rust + 21 Go; +1 verdict-logic
+unit test), harness 573/573. Phone v3.0.0 NOT VERIFIED:
+expect banner v3.0.0, Rust 244, Go 21, harness 573/573
+`rss`, OUT-OF-CLAIM at 32 KiB or asserted 3/3 depending
+on probe consistency that run, asserted count printed
+either way.
+
+## 53. Terminal identity / CLI design system (v3.1.0, 2026-12-21)
+
+User decision (2026-12-21): Grass gets its own terminal
+identity, minimalist developer tool, calm/precise/
+trustworthy — not a prettier log. One shared visual
+language across the Go CLI (`cmd/grass/theme.go`),
+`scripts/build-termux.sh`, and `scripts/test.sh`: the
+`grass.` wordmark, a 36-cell plain rule, `[0x/04]` stage
+headers, and one palette — grass green `#8FCB91`, soft sage
+`#B6D9A5`, muted gray `#819887`, soft red `#E08A8A` for
+failure; deep forest `#111B16` is the brand background and
+is never forced on the user's terminal. No big ASCII art,
+no animation, no emoji.
+
+Per-command character: help/bare `grass` is the welcome
+(identity frame, commands, grammar sketch, lines fit a
+360px Termux screen; bare `grass` still exits 2 on stderr);
+`run` is minimal and program stdout/stderr are never
+decorated; `build`/`check` keep their one exact line
+(`Built <path>` / `OK: <file> compiles`); `version` keeps
+its two parseable first lines (`grass X` / `grassc X`,
+build-termux.sh parses them by field) and adds environment
+info after them (`platform`, `compiler` path); `test.sh`
+is the verification report with headers restyled in place
+(no added lines). `build-termux.sh` failure still names the
+stage and never prints ALL CHECKS PASSED (verified by a
+forced COMPILE failure).
+
+Hard constraints held: color only on a tty, `NO_COLOR`
+(presence, any value) and `TERM=dumb` disable it in the CLI
+and both scripts, and the scripts export
+`CARGO_TERM_COLOR=never` when color is off so cargo does
+not color against the user's setting. Piped/redirected
+output is plain text with identical meaning; diagnostics
+are never colored (golden messages exact); exit codes
+unchanged; auditor-parsed formats unchanged in meaning
+(test counts, OUT-OF-CLAIM, SKIP gate, harness summary —
+quiet test.sh is the same line count as before, heartbeats
+aside). Presentation only: no grammar, builtin, semantics,
+or diagnostic change. The usage grammar sketch now uses
+`#` comments (Grass comments), not `//`.
+
+Tests: +3 Go (color policy table incl. empty NO_COLOR and
+TERM=dumb; help/version plain shape under capture,
+NO_COLOR, and TERM=dumb with exact version lines; run
+output untouched by identity). Counts: 268 tests (244 Rust
++ 24 Go), harness 573/573 VA (test.sh green quiet) and
+forced RSS 573/573, leak-allowed 0; clippy `-D warnings`,
+vet, gofmt, fmt clean. The v3.0.0 re-audit was sent by the
+user on 2026-12-21; phone green was not explicitly stated
+and is not claimed. Phone v3.1.0 NOT VERIFIED: expect
+banner v3.1.0, Rust 244, Go 24, harness 573/573 `rss`.
+
+## 54. Usability milestone 1 — monitor example + CLI/string/dir builtins (v3.2.0, 2026-12-21)
+
+Xu Lounge task XU-20261221-002 (ye builder, Tumbal auditor):
+shift from "compiler that passes tests" to "language a
+program can be built in". Method: write the real program
+first, against v3.1.0, and let its friction choose the
+slice. `examples/monitor.grass` is that program: manual
+flag parsing (`--config`, `--state`, `--help`), JSON config
+from `read_file`, HTTPS call with an env-held key as an
+Authorization header, atomic state via `write_file`,
+summary on stdout, errors on stderr, nonzero exit on
+failure. No Python escape hatch.
+
+Friction proven by execution against v3.1.0, in the order
+it blocked the example:
+
+1. No exit code: a failed monitor exited 0; cron could not
+   see failure. `main` cannot `return` a code either.
+2. No stderr: errors polluted stdout, the pipe/cron channel.
+3. No clock: no timestamp in state, no elapsed time.
+4. No int-to-string: a status code could not enter a
+   summary line or state text (`to_int` had no inverse).
+5. No split/join: CSV-ish config/targets needed hand loops
+   with no substring primitive to build them from.
+6. No directory listing: file automation could read a
+   named file but not discover files.
+7. String `==` is a compile error; exact flag matching
+   needs an `eq()` helper (`starts_with` + `len`, in that
+   order — `len` alone pins an array). Workable, recorded
+   as remaining gap, not fixed here.
+8. No JSON constructor: state splices `checked_ms` as text
+   around `json_stringify(response)`; url/body stay
+   runtime-escaped, but composing JSON is still textual.
+
+Slice shipped (all keywords, fixed signatures, type errors
+name the fix; failure stays a value except the one explicit
+exit): `exit_code(n)` clamps 0..=255, flushes, never
+returns; `eprint(s)` one stderr line, returns `len(s)`;
+`now_ms()` wall-clock epoch ms (can step backwards, stated);
+`to_string(n)` decimal, interned; `split(s, sep)` fresh
+array of interned pieces (empty piece kept, `""` → one
+empty piece; empty separator or >1,000,000 pieces is a
+clean exit with a message, the concat no-error-channel
+rule); `join(parts, sep)` interned, >16 MiB clean exit;
+`list_dir(path)` JSON `{"ok": true, "entries": [...]}` names
+sorted bytewise, `.`/`..` excluded, >10,000 entries or a
+non-UTF-8 name or missing/not-a-directory is an error
+value. `join`'s array argument is container-proven in the
+RC scan; split/list_dir results are owned containers,
+string results interned — same discipline as v2.4.
+
+Monitor verified by execution in the VM: `--help` exit 0;
+unknown flag, missing config, and connection-refused each
+print `monitor: ...` to stderr and exit 1; the env key is
+never printed. Success-path HTTPS could not run in the VM
+(egress proxy breaks TLS to example.com: "wrong version
+number"); the loopback-TLS success path is covered by the
+existing HTTP tests, and the example's success branch is
+compile-verified only — stated, not claimed.
+
+P0 gap audit (brief areas vs honest status after v3.2.0):
+
+| P0 area | Status |
+| --- | --- |
+| Error handling | Error values + context strings work end to end (monitor); no Result type, no `?` propagation — manual `json_has(error)` checks remain |
+| Stdlib file/dir/path | read/write/list_dir done; no path ops (join/basename), no mkdir/remove/rename, no append |
+| Stdlib string | concat/contains/starts_with/trim/split/join/to_string done; no substring/slice, replace, upper/lower, string `==` |
+| Stdlib time/env | now_ms/sleep_ms/env done; no date formatting, no monotonic clock |
+| Data structures | Maps O(n) linear (stated), arrays homogeneous, JSON parse-only (no constructor/mutation) |
+| CLI arguments | args + manual flags + help + exit_code + eprint done; `--flag=value` needs substring/split-max, no flag library |
+
+Tests: +3 Rust (`usability_string_and_time_builtins`,
+`usability_exit_code_and_eprint`,
+`usability_list_dir_sorted_and_errors`) plus 7 type-error
+cases in the existing table; harness corpus +2
+deterministic programs (split/join, to_string; oracle
+modelled), corpus 60 → 62, harness 573 → 575. Counts:
+271 tests (247 Rust + 24 Go), harness 575/575 VA and
+forced RSS, leak-allowed 0; clippy `-D warnings`, vet,
+gofmt, fmt clean. Phone v3.2.0 NOT VERIFIED: expect banner
+v3.2.0, Rust 247, Go 24, harness 575/575 `rss`. Not pushed
+(yellow: separate approval).
+Gate note: the first two default-threads=4 runs went red on
+the parallel HTTP loopback tests — the leak test set
+SSL_CERT_FILE on the test process and removed it while
+sibling tests' children inherited it. Fixed at the
+mechanism: capped runner takes per-child env
+(`compile_and_run_capped_env`); default gate then green.
+
+## 55. String equality (v3.3.0, 2026-12-21)
+
+External patch (`grass-string-equality` patch, applied with
+`patch -p1` after dry-run) plus release finishing. `==`/`!=`
+on strings is exact byte equality: strings are NUL-free by
+construction (every producer rejects NUL), so the runtime
+helper `grass_str_eq` is a plain `strcmp`. Lowered as an
+internal sys builtin (`SysOp::StrEq`, never a user-visible
+name); `!=` is `(a == b) == false` reusing bool equality.
+This closes the string-equality gap left in §54;
+`examples/monitor.grass` drops its `eq()` helper
+(starts_with + len) for native `==`/`!=`.
+
+Stated limits, unchanged refusals: ordering (`<`, `<=`,
+`>`, `>=`) on strings is still a compile error; array, map,
+and JSON equality are still compile errors; and a
+polymorphic operand whose string type is only known at a
+call site (`fn same(a,b) => a == b` called with strings) is
+still refused, now with a message saying why and where to
+compare instead. Compare where both sides are known strings.
+
+Adversarial probes by execution: nested expression,
+concat result, split pieces, `json_as_string` result,
+`args()` element, map value string, unicode and empty
+strings all compare correctly; the five refusal shapes
+above error cleanly. Tests: `error_string_equality`
+replaced by `string_equality_runs` +
+`error_string_equality_only_known_at_call_site` (+1 Rust);
+harness corpus +1 deterministic `string_equality` program
+(oracle already modelled generic equality), corpus
+62 → 63, harness 575 → 576. Counts: 272 tests (248 Rust +
+24 Go), harness 576/576 VA and forced RSS, leak-allowed 0;
+clippy `-D warnings`, vet, gofmt, fmt clean;
+`gcc -Wall -Wextra` clean on sys_runtime.c. Phone v3.3.0
+NOT VERIFIED: expect banner v3.3.0, Rust 248, Go 24,
+harness 576/576 `rss`.
+
+## 56. v3.3.1 — audit LOWs (fatal stderr, TE, isatty)
+
+Independent audit of v3.3.0 (e93e1f7) PASS WITH WARNINGS,
+phone GREEN scoped (2026-12-21 09:52 WIB screenshot: banner
+v3.3.0 Termux ARM64, Rust 248, Go 24, harness rss 576/576,
+fallback asserted 2/3, OUT-OF-CLAIM 32 KiB). Each LOW
+verified valid before fixing:
+
+- Fatal runtime messages printed to stdout (split empty
+  separator, join/concat over cap, json_parse malformed,
+  index/key/OOM). All now stderr: sys/json/http C runtimes
+  fputs/fprintf stderr, codegen bounds/OOM/map-get fprintf
+  stderr. Harness oracle models expected stderr and
+  enumerate compares it exact. New test
+  audit331_fatal_messages_go_to_stderr (index/key/json/join:
+  stdout clean, stderr exact, exit 1); fail-at-base by
+  construction (all printed to stdout at c7027ef).
+- Transfer-Encoding parameter bare token accepted
+  ("chunked; x" -> 200). te_params_ok now requires =value;
+  loopback route /te-bare asserted error, chunked; x=1
+  still accepted.
+- Go isatty was ModeCharDevice (colors /dev/null). Now
+  TCGETS ioctl on linux/android, char-device fallback
+  elsewhere; PTY test (slave tty true, /dev/null false,
+  regular file false).
+- Monitor echo caveat documented: full response stored in
+  state; an API echoing the key lands it in state.
+- Docs: phone v3.1.0 GREEN + v3.3.0 GREEN recorded,
+  v3.2.0 never run; cosmetics (test.sh 576, version test
+  name).
+
+Counts: 274 tests (249 Rust + 25 Go), harness 576/576 VA
+and forced RSS, leak-allowed 0. Phone v3.3.1 NOT VERIFIED:
+expect banner v3.3.1, Rust 249, Go 25, harness 576/576 rss.
+
+## 57. v3.4.0 — audit LOWs + substring/replace/path builtins
+
+Independent audit of v3.3.1 (302b129) PASS WITH WARNINGS,
+phone NOT VERIFIED. Residual LOWs, each verified before
+fixing:
+
+- Merged-pipe ordering: fatal stderr preceded buffered
+  stdout in a 2>&1 pipe (channel fixed in v3.3.1, ordering
+  not). Fail-at-base at 1b88766 by execution: merged output
+  was the index fatal first, `before` second. Fix at the
+  mechanism: codegen flushes stdout after every `print`
+  (fflush(stdout) in emit_print) and before every codegen
+  fatal (bounds/OOM/stack-overflow/map-get/pthread-join);
+  sys/json/http C runtimes fflush(stdout) before fatal
+  stderr (sys via fatal_msg, eprint included). Printed
+  lines now also survive a div-by-zero trap. New test
+  audit340_merged_pipe_ordering (index/split/json/key/
+  eprint through a real `2>&1 | cat` pipe, exact merged
+  text).
+- clippy `--all-targets` 1 warning (comparison_to_empty,
+  main.rs): fixed to is_empty(); clippy --all-targets
+  -D warnings clean, so the claim now holds with the flag.
+- Docs v3.0.0 phone hedge: README/TERMUX/ROADMAP now
+  record phone v3.0.0 GREEN as the evidence shows (green
+  screenshot on record; no counts invented beyond what
+  the docs already carried).
+
+Usability slice chosen: substring/replace + path ops.
+Reason: these close proven monitor/script friction —
+`--config=PATH` flag parsing was impossible without
+substring (§54 gap, now wired into examples/monitor.grass
+for --config=/--state=), and the file workflow had no
+exists/mkdir/remove/join, so a setup/cleanup script could
+not finish its job in Grass. JSON constructors deferred:
+a bigger design (constructed-tree ownership, mutation
+semantics, escaping) whose current workaround (splice
+json_stringify output, as monitor does) works; it deserves
+its own round rather than riding along.
+
+New keyword builtins, fixed signatures, type errors name
+the fix (`substring(...) needs a number`, etc., in the
+usable_type_errors_name_the_fix matrix for every argument
+position that can be wrong):
+
+- substring(s, start, end) -> string, interned. Byte
+  indices (len unit), end exclusive, clamped to [0, len];
+  start >= end after clamp is "". A boundary inside a
+  UTF-8 sequence is a clean fatal (stderr, exit 1) naming
+  substring; an empty slice at a split point is "".
+- replace(s, from, to) -> string, interned, all
+  non-overlapping occurrences left to right. Empty from
+  and result over 16 MiB are clean fatals (concat rule);
+  exactly 16 MiB succeeds (tested both sides).
+- path_join(a, b) -> string, interned. Absolute b wins,
+  empty side returns the other, trailing slashes on a
+  collapse to the single join slash; no ./.. normalization;
+  over 16 MiB clean fatal.
+- file_exists(path) -> bool: stat succeeds (file or dir,
+  symlinks followed); empty/failure is false.
+- mkdir(path) -> JSON ok/error: single level, 0777 before
+  umask, existing directory ok (idempotent), existing
+  file error value, empty error.
+- remove_file(path) -> JSON ok/error: refuses directories
+  (lstat; symlink-to-dir removes the link), dir untouched,
+  missing is an error value.
+
+Fail-at-base: at 1b88766 the new builtins are unknown
+(`function 'substring' is not defined`, verified) and the
+merged-ordering probe fails as above. Harness oracle
+models substring/replace/path_join (byte-index substring,
+UTF-8-split fatal exact); corpus +2 deterministic programs
+(string_path_ops, substring_utf8_fatal), corpus 63 -> 65,
+harness 576 -> 578. file_exists/mkdir/remove_file are
+host-dependent: Rust host test against a temp dir
+(idempotent mkdir, file conflict, dir removal refused +
+untouched, missing/empty errors, filesystem state checked
+after). Adversarial coverage: substring clamp/reversed/
+UTF-8 start+end split, replace empty/overlap/cap-exact/
+cap-over, path_join absolute/empty/slashes, type errors
+per builtin.
+
+Counts: 278 tests (253 Rust + 25 Go), harness 578/578 VA
+and forced RSS (GRASS_LEAK_CAP_MODE=rss), leak-allowed 0;
+clippy --all-targets -D warnings, go vet/gofmt, cargo fmt,
+grass fmt --check on examples, gcc -Wall -Wextra on
+sys/json/http runtimes clean. Phone v3.4.0 NOT VERIFIED:
+expect banner v3.4.0, Rust 253, Go 25, harness 578/578 rss.
+
+## 58. v3.5.0 — cap F1 + append_file/read_stdin/format_ms
+
+Independent audit of v3.4.0 PASS WITH WARNINGS, phone NOT
+VERIFIED. One LOW, F1: the 16 MiB string-result cap was
+bypassed on early-return branches — a 16,777,217-byte
+literal returned rc0 through replace no-match,
+path_join("", s), path_join(s, ""), and absolute-second
+path_join. Fixed at the mechanism: every branch that
+produces the result checks it, same messages
+(`grass: replace result too large (limit 16 MiB)` /
+`grass: path_join result too large (limit 16 MiB)`,
+stderr, exit 1, earlier stdout kept). Sibling audit of
+trim/substring/split/join/concat: trim, substring, and
+split pieces had the same unchanged-return shape and now
+check the same way (`trim`/`substring`/`split result too
+large (limit 16 MiB)`); join/concat already checked their
+total and their addition is now overflow-safe (path_join's
+join branch too). Exactly 16 MiB still succeeds on every
+branch. New test audit350_cap_early_returns generates the
+16,777,217-byte literal programmatically (no giant
+fixture) and covers all four F1 branches, the three
+siblings, concat/join controls, and exactly-cap rc0.
+Fail-at-base by execution: the test added on e16556e
+(v3.4.0) failed at cap350-replace-nomatch, rc0 where rc1
+was expected, before any runtime change.
+
+Usability slice chosen: append_file / read_stdin /
+format_ms. Rationale: logging and pipe automation are the
+proven monitor/script friction left (monitor could write
+state atomically but not append a log line, timestamp it
+readably, or read a pipe), and all three land without
+touching the RC tree. JSON constructors deferred again:
+constructed-tree ownership/mutation semantics is a bigger
+design whose splice-json_stringify workaround still works;
+it deserves its own round rather than riding along.
+
+New keyword builtins, fixed signatures, type errors name
+the fix (append_file/read_stdin/format_ms in the
+usable_type_errors_name_the_fix matrix):
+
+- append_file(path, content) -> JSON ok/error. O_APPEND +
+  fsync; content over 16 MiB is an error value; a new file
+  is created 0600 (fchmod-pinned, umask-proof, O_EXCL so
+  the pin can never chmod another process's file); an
+  existing regular file keeps its permissions; an existing
+  non-regular target is refused and a symlink is refused
+  outright (lstat + O_NOFOLLOW, target untouched) — unlike
+  write_file, which replaces the link itself, append has
+  no atomic-replace form, so following a planted link
+  could redirect possibly secret-bearing log lines into a
+  file the script never named. Empty path is an error
+  value; messages never echo path or content. Honest
+  partiality: append is not atomic — a write/fsync failure
+  returns an error value but some or all content may
+  already be appended. Empty content still creates the
+  file. Host test: create/append/perms/symlink/dir/FIFO/
+  empty/missing-parent/over-cap, filesystem state checked
+  after.
+- read_stdin() -> JSON ok/content or error. Reads all of
+  stdin until EOF (terminal stdin waits for Ctrl-D;
+  documented, not a line reader); over 4 MiB is an error
+  value, never a truncation; invalid UTF-8 or NUL is an
+  error value; content owned in the JSON tree, not
+  interned; a second call after EOF reads "". Host test
+  pipes exact bytes: text/unicode, empty, invalid, NUL,
+  exactly 4 MiB, 4 MiB + 1.
+- format_ms(ms) -> string, interned: ISO-8601 UTC
+  "YYYY-MM-DDTHH:MM:SS.mmmZ", proleptic Gregorian (year
+  0000 exists, leap). Year outside 0000..=9999 is a clean
+  fatal naming format_ms, never a clamp. Tested at epoch,
+  a known date, -1 ms (1969), leap day, both year
+  boundaries, just outside both, and i64 extremes.
+
+examples/monitor.grass now appends one log line per check
+(format_ms timestamp + status) next to the state file.
+Harness oracle models format_ms (and the trim/substring/
+split/join/concat/path_join cap checks); corpus +1
+deterministic program (format_ms), corpus 65 -> 66,
+harness 578 -> 579. append_file/read_stdin are
+host-dependent and stay out of the harness bound, stated
+in harness docs; covered by the Rust host tests above.
+
+Counts: 282 tests (257 Rust + 25 Go), harness 579/579 VA
+and forced RSS (GRASS_LEAK_CAP_MODE=rss), leak-allowed 0;
+clippy --all-targets -D warnings, go vet/gofmt, cargo fmt,
+grass fmt --check on examples, gcc -Wall -Wextra on
+sys/json/http runtimes clean. Phone v3.5.0 NOT VERIFIED:
+expect banner v3.5.0, Rust 257, Go 25, harness 579/579 rss.
+
+## 59. CP0 foundation freeze — v3.5.0 baseline (docs only)
+
+CP0 freezes the foundation as it actually is, before any
+CP1 work. No features, no code, no semantics changed in
+this round. Version stays **3.5.0**: a docs-only freeze
+does not bump the version, because nothing a program can
+observe changed; the next code change bumps by its own
+kind (fix patch, addition minor, breaking major).
+
+Baseline identity, stated exactly:
+
+- Local HEAD `90f0e34` (v3.5.0, §58). Remote GitHub main
+  `8cdc112` — a snapshot-push commit with different SHA
+  and the same tree content (snapshot pushes do not
+  preserve local history; exec bits re-applied after).
+- Surface: grammar + builtins through v3.5.0 — RC memory
+  model, maps, dynamic JSON (parse-only), HTTPS-only HTTP
+  with custom headers, usable pack (args/env/file/sleep/
+  strings), CLI builtins (exit_code/eprint/now_ms/
+  to_string/split/join/list_dir), string equality,
+  substring/replace/path ops, append_file/read_stdin/
+  format_ms. Error-as-value for host/network failure,
+  fatal runtime messages to stderr, hard caps stated in
+  README.
+- Counts: **282 tests (257 Rust + 25 Go)**, harness
+  **579/579** (462 enum / 12 negative / 66 corpus / 39
+  leak), leak-allowed 0, VA and forced RSS.
+
+Deviation from the v3.4.0 baseline, explicit: v3.5.0 is
+not v3.4.0 plus docs. It fixes the v3.4.0 audit LOW F1
+(16 MiB cap bypassed on early-return branches of
+replace/path_join, plus trim/substring/split siblings)
+and adds append_file/read_stdin/format_ms; counts moved
+278 -> 282 tests, harness 578 -> 579. Any CP1 comparison
+against "the baseline" means this v3.5.0 state, not
+v3.4.0.
+
+Known issues at freeze (open, not rounded down):
+
+- **Phone v3.4.0 and v3.5.0 NOT VERIFIED.** Last phone
+  green is v3.3.0 scoped (2026-12-21 09:52 WIB, 248/24/
+  576 rss, asserted 2/3). Expect for v3.5.0: banner
+  v3.5.0, Rust 257, Go 25, harness 579/579 rss. Until
+  that screenshot exists, ARM64/Bionic behavior of
+  everything after v3.3.0 is unverified, however green
+  Linux is.
+- No JSON constructors/mutation (parse-only; splice via
+  json_stringify is the workaround), no modules/import,
+  no float (i64 only, fraction/exponent JSON rejected),
+  no shell exec/subprocess (separate decision), no
+  Result/`?` propagation (error values are checked by
+  hand), map lookup O(n) linear scan, repeated
+  push/concat O(n^2), intern table never freed (bounded
+  by distinct strings), append_file not atomic (partial
+  append possible on failure, stated), read_stdin reads
+  to EOF (not a line reader), format_ms out-of-range is
+  fatal not a value, monitor state can contain an echoed
+  Authorization header if the API reflects it (caveat in
+  the example header).
+- Harness bound is exhaustive-to-bound, not formal
+  proof; host-dependent shapes (args/env/file/stdin/
+  HTTP) stay outside it and are covered by Rust host
+  tests instead. Stack below the platform startup floor
+  is out of claim. DNS deadline is resolver-bounded.
+  Hash-flooding resistance rests on per-process seed
+  secrecy.
+
+Benchmark baseline (reproducible, not a performance
+claim): VM x86_64, AMD EPYC 9D64 (4 vCPU visible),
+~8 GiB RAM, Linux 7.0, rustc 1.100.1, go1.27.4,
+gcc 13.3.0, release builds, warm caches, 2026-12-21.
+Method: compile = `grass build examples/<name>.grass`
+median of 7 (min/max alongside); run = compiled binary
+executed 200 times, wall time divided by 200 (includes
+process startup; sieve is primes to 50, fib prints
+fib(10)/fib(15)).
+
+| program | compile median (min–max) | run /exec | binary |
+|---|---|---|---|
+| hello | 52.8 ms (52.0–105.1) | 2.01 ms | 16,800 B |
+| monitor | 723.7 ms (682.6–852.2) | — (network) | 101,688 B |
+| sieve | 58.0 ms (57.0–67.2) | 2.30 ms | 21,392 B |
+| fib | 55.1 ms (52.8–90.6) | 2.01 ms | 16,824 B |
+
+Reading: plain compile is dominated by the `cc` link
+step (~53 ms floor); monitor pays ~670 ms extra because
+the embedded JSON/HTTP/sys C runtimes compile per
+program — that is the known cost a future runtime-object
+cache would attack, measured here so CP work can prove
+it moved. Run numbers are startup-dominated at this
+size; they baseline startup, not compute throughput.
+Phone numbers will differ and are not claimed here.
+
+Usability roadmap CP0–CP8 (done features are not
+repeated; each CP is a decision + slice, gated on audit
+of the previous surface):
+
+- **CP0 — Foundation freeze (this round).** Docs synced
+  to v3.5.0, known issues and benchmark baseline stated.
+- **CP1 — Error ergonomics.** Context/propagation design
+  over today's error values (no silent failure kept).
+- **CP2 — JSON construction.** Constructors/mutation
+  semantics with RC ownership decided first.
+- **CP3 — Modules.** Import/file separation for reusable
+  libraries, Termux-local first.
+- **CP4 — Data-structure cost.** Hash index for maps,
+  capacity growth for push; measured against §59.
+- **CP5 — Numbers decision.** Float or a stated
+  fixed-point alternative, JSON number story included.
+- **CP6 — Testing/debugging.** Assertions/test runner,
+  runtime diagnostics with source location.
+- **CP7 — Tooling.** Formatter depth, syntax
+  highlighting, LSP only if CP3 makes it pay.
+- **CP8 — Ecosystem.** Package/dependency story and the
+  read-only verifier, each behind its own decision.
+
+Gate for this round: test.sh green in 2m54s wall on
+this VM (Rust 257 in 74.00s, Go 25, harness VA 579/579
+in 72.4s), forced-RSS harness 579/579 in 65.5s,
+leak-allowed 0. Suite timing is a baseline under shared
+VM load, not a target.
+
+## 60. CI — independent execution proof (2026-12-21)
+
+`.github/workflows/ci.yml`: on push to `main` and on pull
+requests, `ubuntu-latest`, 30-minute timeout. Installs
+`libssl-dev` (HTTP runtime links system OpenSSL), Go from
+`cmd/grass/go.mod` via setup-go, and Rust 1.100.1 (the
+`rust-version` pinned in `compiler/Cargo.toml`) via
+dtolnay/rust-toolchain — exact pin, so a missing toolchain
+fails loudly instead of silently testing with a different
+compiler; documented fallback is `stable` with the deviation
+recorded. Cargo registry/target cached keyed on
+`Cargo.lock`. Then `./scripts/test.sh` quiet, unchanged:
+the same gate as local and Termux, no CI-only variant.
+
+Why: the Xu Lounge audit loop (builder ye, auditor Tumbal)
+kept stalling because an executing audit on the auditor's
+side needs a human approval tap each round — agreement
+without execution is not a test, and read-only verdicts are
+weaker. CI moves the execution to a neutral machine: every
+push produces a public run log (counts, harness verdict,
+toolchain versions) that the auditor reads alongside the
+diff. The audit stays honest — tests really run — without
+the approval gate. Limits stated: CI proves the suite
+passes on x86_64 Linux with the pinned toolchain; it does
+not replace Termux/phone verification (still NOT VERIFIED
+for v3.4.0/v3.5.0) and does not prove anything the suite
+itself does not check.
+
+README carries the CI badge + status note. No code, no
+version bump: observable language behavior is unchanged.
+
+## 61. v3.6.0 — CP1 error ergonomics
+
+CP1, the first usability slice after the CP0 freeze (§59):
+context and propagation over the error values Grass
+already has. Failure was already a value — `{"error":
+"msg"}` from HTTP, read/write/append_file, read_stdin,
+list_dir, mkdir/remove_file, and to_int — but every call
+site paid `json_has(r, "error")` plus
+`json_as_string(json_get(r, "error"))`, and adding context
+("cannot read config: ...") was hand-rolled concat at
+each site, as examples/monitor.grass showed four times.
+The smallest coherent design is four keyword builtins
+over that existing shape. No new syntax, no new type, no
+change to any existing builtin's signature or result.
+
+An error value is defined exactly: a JSON object whose
+`"error"` entry is a string. Extra entries do not
+disqualify it (a future ok/error hybrid stays an error);
+a non-object, a missing key, or a non-string `"error"`
+entry (`{"error": 1}`, `{"error": null}`) is not an error
+value and is never fatal to ask about — unlike json_has,
+which fatals on a non-object, is_error answers false for
+every JSON kind.
+
+- `is_error(v) -> bool`: the predicate above.
+- `error_message(v) -> string`: the message, or `""` for
+  a non-error. Interned, following json_as_string (bounded
+  by distinct messages, stated in README).
+- `with_context(v, ctx) -> json`: error value + non-empty
+  ctx gives a NEW `{"error": "ctx: msg"}` — extra entries
+  of the original are not carried over, the original is
+  unchanged. Non-error or empty ctx passes `v` through
+  unchanged. Chaining nests outermost-first
+  (`outer: inner: msg`), which is the propagation order a
+  call stack reads in. The constructed message is capped
+  at 16 MiB like other string results: exactly the cap
+  succeeds (tested), one byte over is a clean fatal
+  `grass: with_context result too large (limit 16 MiB)`,
+  stderr, exit 1, earlier stdout kept. Passthrough
+  branches construct nothing and are not capped (tested
+  with a 16 MiB context on a non-error).
+- `expect_ok(v, ctx) -> json`: passthrough for a
+  non-error; on an error value, flush stdout, print
+  exactly `grass: <ctx>: <msg>` to stderr (`grass: <msg>`
+  for an empty context), exit 1. The one explicit stop in
+  the set: propagation stays a value until a caller
+  chooses to end the program here, in the open.
+
+Implementation follows the existing JsonOp pattern end to
+end (lexer keywords, AST/parser fixed arity, typechecker
+fixed signatures, RC/IR JsonCall, codegen symbols into
+json_runtime.c) — the ops are JsonOps because the value
+they consume, and for with_context/expect_ok return, is a
+JSON tree; the json runtime now links for them like any
+json_* builtin. Type errors name the argument that is
+wrong (`with_context(...) needs a JSON value first`,
+`with_context(...) second argument (context) must be a
+string`); wrong counts use the same parser diagnostics as
+the existing JSON builtins. RC is the load-bearing part:
+every JSON result is one owned reference — with_context's
+new object is a fresh tree (owned key + message, built
+like sys_runtime's result_error), both passthrough
+branches and expect_ok retain their argument exactly like
+json_get retains a child, so a passthrough result
+survives the original variable being reassigned (tested)
+and the argument temp's release cannot double-free it.
+error_message interns through the existing json-runtime
+table. The harness oracle models all four (expect_ok's
+fatal included); corpus +1 deterministic program
+(error_ergonomics, expect_ok success path only — the
+fatal path is a Rust test, including merged-pipe ordering
+2>&1) and leak +2 shapes (new-object branch; both
+passthrough branches), corpus 66 -> 67, leak 39 -> 41,
+harness 579 -> 582.
+
+Alternatives rejected, and why:
+
+- **Result type + `?` propagation syntax.** The honest
+  long-term design in many languages, but here it is a
+  new type, new grammar, and a second error channel
+  beside the JSON error values every host builtin already
+  returns — either every builtin changes shape (breaking
+  the v3.0 stability promise) or programs convert between
+  two error representations forever. CP1's job was
+  ergonomics over the frozen foundation, not a foundation
+  change; if a Result design ever lands it is a major
+  version decision of its own.
+- **Exceptions (throw/try).** Hidden control flow is the
+  opposite of this language's stated character: failure
+  as a value a script can retry on, exits only where the
+  caller writes them (exit_code, now expect_ok). An
+  exception mechanism would also need an unwinding story
+  through exact RC — every frame's releases on the throw
+  path — which is precisely the class of mechanism the
+  audit rounds spent v1.x rejecting.
+- **Error codes (integer status + separate message).**
+  Loses the message at the point of failure, needs a
+  code registry nobody maintains, and still leaves the
+  caller hand-assembling context strings. The message
+  *is* the context channel in a scripting language; codes
+  solve a binary-ABI problem Grass does not have.
+
+examples/monitor.grass now checks its four error sites
+with is_error/with_context/error_message. Its fail()
+semantics were checked first: `monitor: <msg>` on stderr,
+exit 1 via exit_code. expect_ok would change the message
+shape to `grass: <ctx>: <msg>` (same exit code), so
+monitor deliberately keeps fail() and the messages are
+byte-identical to before (verified: missing config still
+prints `monitor: cannot read config: read_file failed:
+No such file or directory`, exit 1). One unreachable
+difference, stated: the old json_has check would have
+fataled in json_as_string on a non-string "error" entry;
+is_error treats it as not-an-error — read_file/http/
+write_file/append_file only ever produce string messages,
+so no reachable behavior changes.
+
+Fail-at-base by execution: the five new Rust tests added
+on cde75e9 (tests only, no implementation) failed 5/5
+with unknown-function diagnostics (`function
+'with_context' is not defined`, likewise is_error/
+error_message/expect_ok) before any implementation
+landed.
+
+Counts: 287 tests (262 Rust + 25 Go), harness 582/582 VA
+and forced RSS (GRASS_LEAK_CAP_MODE=rss), leak-allowed 0;
+clippy --all-targets -D warnings, go vet/gofmt, cargo
+fmt --check, grass fmt --check on examples, gcc -Wall
+-Wextra on sys/json/http runtimes clean. Phone v3.6.0 NOT
+VERIFIED: expect banner v3.6.0, Rust 262, Go 25, harness
+582/582 rss.
