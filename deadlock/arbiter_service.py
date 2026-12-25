@@ -94,6 +94,8 @@ def case_summary(store: CaseStore, case_id: str, report: dict) -> dict:
         # the case; without them the arbiter correctly treats unexplained
         # flags as unresolved (verified 25 Dec 2026).
         "record_notes": store.load_json(case_id, "notes.json") or {},
+        "visual_inspection": store.load_json(case_id,
+                                             "visual_inspection.json"),
     }
 
 
@@ -104,7 +106,8 @@ def validate_arbiter_output(raw) -> tuple[dict | None, list[str]]:
     if raw.get("outcome") not in OUTCOMES:
         errors.append(f"outcome must be one of {OUTCOMES}")
     conf = raw.get("confidence")
-    if not isinstance(conf, (int, float)) or not (0.0 <= conf <= 1.0):
+    if isinstance(conf, bool) or not isinstance(conf, (int, float)) \
+            or not (0.0 <= conf <= 1.0):
         errors.append("confidence must be a number within [0, 1]")
     if not isinstance(raw.get("uncertainty"), str) \
             or not raw["uncertainty"].strip():
@@ -150,7 +153,37 @@ def decide(store: CaseStore, case_id: str, arbiter=token_factory_arbiter,
            at: str | None = None) -> Verdict:
     decided_at = at or _now()
     contract = store.load_contract(case_id)
+    if protocol.load_dispute(store, case_id) is None:
+        raise ValueError(f"no dispute open for {case_id}; "
+                         "a verdict requires a dispute")
     report = protocol.run_verification(store, case_id, at=decided_at)
+    # Finality: same case state (same report hash) returns the recorded
+    # verdict instead of re-rolling the arbiter. Verdict shopping by
+    # repetition is not a feature.
+    existing = store.load_json(case_id, "verdict.json")
+    if existing and existing.get("verification_report_hash") \
+            == report["report_hash"]:
+        from .verdict import Verdict as _V
+        return _V(outcome=existing["outcome"],
+                  contract_id=existing["contract_id"],
+                  contract_hash=existing["contract_hash"],
+                  evidence_refs=existing["evidence_refs"],
+                  deterministic_checks=existing["deterministic_checks"],
+                  ai_analysis=existing.get("ai_analysis"),
+                  confidence=existing["confidence"],
+                  uncertainty=existing["uncertainty"],
+                  rationale=existing["rationale"],
+                  decided_at=existing["decided_at"])
+    # Visual mismatch blocks acceptance deterministically.
+    visual = store.load_json(case_id, "visual_inspection.json")
+    if visual is not None and not visual.get("all_markers_match"):
+        report = {**report, "all_passed": False,
+                  "checks": report["checks"] + [{
+                      "name": "visual_inspection:markers",
+                      "passed": False,
+                      "detail": "visual inspection markers do not match "
+                                "claimed evidence",
+                      "evidence_refs": [visual.get("evidence_id")]}]}
     evidence_refs = [r.id for r in store.evidence_records(case_id)]
 
     if not report["all_passed"]:
