@@ -72,17 +72,36 @@ def check_test_reports(vault: EvidenceVault) -> list[CheckResult]:
         try:
             report = json.loads(blob.decode())
             total, passed, failed = report["total"], report["passed"], report["failed"]
+            if not all(isinstance(v, int) and not isinstance(v, bool)
+                       for v in (total, passed, failed)):
+                raise ValueError("counts must be integers")
         except (ValueError, KeyError, UnicodeDecodeError) as exc:
             results.append(CheckResult(
                 name=f"test_report:{record.id}", passed=False,
                 detail=f"unparseable test report: {exc}", evidence_refs=[record.id]))
             continue
-        ok = failed == 0 and passed == total and total > 0
+        ok = (failed == 0 and passed == total and total > 0
+                  and passed + failed == total)
         results.append(CheckResult(
             name=f"test_report:{record.id}", passed=ok,
             detail=f"{passed}/{total} passed, {failed} failed",
             evidence_refs=[record.id]))
     return results
+
+
+_ALL_PASS_PATTERNS = (
+    "all tests passed", "all tests pass", "tests all pass",
+    "all of the tests pass", "100% of tests", "100% passing",
+    "suite is green", "tests are green", "all green",
+    "every test passed", "no test failures", "zero failures",
+)
+
+
+def _claims_all_tests_pass(lowered: str) -> bool:
+    import re
+    if any(p in lowered for p in _ALL_PASS_PATTERNS):
+        return True
+    return bool(re.search(r"all \d+ tests? (passed|pass|passing)", lowered))
 
 
 def check_claim_consistency(claims: list[str], vault: EvidenceVault) -> list[CheckResult]:
@@ -91,7 +110,7 @@ def check_claim_consistency(claims: list[str], vault: EvidenceVault) -> list[Che
     results = []
     for claim in claims:
         lowered = claim.lower()
-        if "all tests passed" in lowered or "all tests pass" in lowered:
+        if _claims_all_tests_pass(lowered):
             reports = vault.by_type("test_report")
             if not reports:
                 results.append(CheckResult(
@@ -102,7 +121,9 @@ def check_claim_consistency(claims: list[str], vault: EvidenceVault) -> list[Che
             for record in reports:
                 try:
                     report = json.loads((vault.blob(record.id) or b"").decode())
-                    consistent = report["failed"] == 0 and report["passed"] == report["total"]
+                    consistent = (isinstance(report["failed"], int)
+                                  and report["failed"] == 0
+                                  and report["passed"] == report["total"])
                 except (ValueError, KeyError, UnicodeDecodeError):
                     consistent = False
                 results.append(CheckResult(
