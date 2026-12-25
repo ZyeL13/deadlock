@@ -1,0 +1,1 @@
+{"suite": "grass", "total": 259, "passed": 259, "failed": 0, "rust": 238, "go": 21, "harness": "573/573", "provenance": "recorded counts, BUILD-REPORT.md section 50, 2026-12-20"}
