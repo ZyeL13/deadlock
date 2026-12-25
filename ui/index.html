@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEADLOCK — Case DLOCK-GRASS-240</title>
+<style>
+:root{
+  --bg:#111014; --panel:#1B1920; --panel2:#211E28; --violet-deep:#38245C;
+  --violet:#9164E8; --gold:#B18A4C; --paper:#DDD5C5; --ink:#EDE8DC;
+  --muted:#9A93A8; --green:#55C995; --amber:#D7A24A; --red:#D85C68;
+  --line:#2E2A38;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:Georgia,'Times New Roman',serif;}
+.mono{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace}
+header{border-bottom:1px solid var(--line);padding:28px 32px 20px;
+  background:linear-gradient(180deg,#17141F,var(--bg))}
+.kicker{font-family:ui-monospace,monospace;font-size:11px;letter-spacing:.35em;
+  color:var(--gold);text-transform:uppercase}
+h1{margin:8px 0 4px;font-size:34px;font-weight:normal;letter-spacing:.02em}
+h1 .thin{color:var(--muted)}
+.tagline{color:var(--muted);font-style:italic;margin:0 0 16px}
+.meta{display:flex;flex-wrap:wrap;gap:10px 28px;font-size:13px;color:var(--muted)}
+.meta b{color:var(--ink);font-weight:normal}
+.verdict-banner{margin-top:18px;border:1px solid var(--violet-deep);
+  background:linear-gradient(90deg,rgba(56,36,92,.55),rgba(27,25,32,.2));
+  padding:16px 20px;display:flex;flex-wrap:wrap;gap:14px;align-items:baseline}
+.verdict-banner .outcome{font-size:26px;letter-spacing:.14em;color:var(--green)}
+.verdict-banner .conf{color:var(--amber);font-family:ui-monospace,monospace}
+.verdict-banner .unc{flex-basis:100%;color:var(--paper);font-size:14px;line-height:1.55}
+main{max-width:1180px;margin:0 auto;padding:26px 32px 60px}
+.rounds{display:flex;gap:8px;margin-bottom:22px;flex-wrap:wrap}
+.rounds button{background:var(--panel);color:var(--muted);border:1px solid var(--line);
+  padding:9px 16px;font-family:ui-monospace,monospace;font-size:12px;letter-spacing:.08em;
+  cursor:pointer}
+.rounds button.active{color:var(--ink);border-color:var(--violet);
+  background:var(--violet-deep)}
+section{margin-bottom:34px}
+h2{font-size:13px;font-family:ui-monospace,monospace;letter-spacing:.3em;
+  text-transform:uppercase;color:var(--gold);border-bottom:1px solid var(--line);
+  padding-bottom:8px;margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);padding:16px 18px;position:relative}
+.card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--violet-deep)}
+.card.paper{background:var(--paper);color:#26221A}
+.card.paper::before{background:var(--gold)}
+.card h3{margin:0 0 6px;font-size:16px;font-weight:normal}
+.card .sub{font-size:12px;color:var(--muted);font-family:ui-monospace,monospace;word-break:break-all}
+.card.paper .sub{color:#6B6250}
+.badge{display:inline-block;font-family:ui-monospace,monospace;font-size:10px;
+  letter-spacing:.15em;padding:2px 8px;border:1px solid var(--line);color:var(--muted);
+  text-transform:uppercase;margin-bottom:8px}
+.badge.ok{color:var(--green);border-color:var(--green)}
+.badge.warn{color:var(--amber);border-color:var(--amber)}
+.badge.bad{color:var(--red);border-color:var(--red)}
+.absent{opacity:.45;border-style:dashed}
+.absent h3{color:var(--red)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+td,th{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-family:ui-monospace,monospace;font-size:11px;letter-spacing:.15em;color:var(--muted);
+  text-transform:uppercase;font-weight:normal}
+.pass{color:var(--green);font-family:ui-monospace,monospace}
+.fail{color:var(--red);font-family:ui-monospace,monospace}
+.timeline{border-left:1px solid var(--violet-deep);margin-left:6px;padding-left:22px}
+.event{position:relative;padding:0 0 18px}
+.event::before{content:"";position:absolute;left:-27px;top:5px;width:9px;height:9px;
+  border-radius:50%;background:var(--bg);border:2px solid var(--violet)}
+.event .who{font-family:ui-monospace,monospace;font-size:11px;letter-spacing:.2em;
+  text-transform:uppercase;color:var(--gold)}
+.event p{margin:4px 0;line-height:1.6;color:var(--paper)}
+.refs{font-family:ui-monospace,monospace;font-size:11px;color:var(--muted)}
+.reasoning li{line-height:1.65;color:var(--paper);margin-bottom:6px}
+.audit{font-family:ui-monospace,monospace;font-size:12px;color:var(--muted)}
+.audit div{padding:5px 0;border-bottom:1px dotted var(--line);display:flex;gap:16px;flex-wrap:wrap}
+.audit .ev{color:var(--violet)}
+footer{border-top:1px solid var(--line);padding:20px 32px;color:var(--muted);
+  font-size:13px;font-style:italic}
+@media(max-width:640px){main,header{padding-left:18px;padding-right:18px}h1{font-size:26px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="kicker">Deadlock · Trust &amp; Dispute Resolution for Autonomous Agents</div>
+  <h1 id="case-title">Loading case…</h1>
+  <p class="tagline">Agents can disagree. Evidence decides.</p>
+  <div class="meta" id="case-meta"></div>
+  <div class="verdict-banner" id="verdict-banner"></div>
+</header>
+<main>
+  <div class="rounds">
+    <button id="btn-r1">ROUND 1 · MISSING EVIDENCE</button>
+    <button id="btn-r2" class="active">ROUND 2 · EVIDENCE SUBMITTED</button>
+  </div>
+  <section><h2>Contract</h2><div id="contract"></div></section>
+  <section><h2>Evidence Vault</h2><div class="grid" id="evidence"></div></section>
+  <section><h2>Deterministic Verification</h2><div id="checks"></div></section>
+  <section><h2>Dispute</h2><div class="timeline" id="dispute"></div></section>
+  <section id="visual-section"><h2>Visual Inspection · Nemotron 3.5 Super VL</h2><div id="visual"></div></section>
+  <section><h2>Arbiter Reasoning</h2><ol class="reasoning" id="reasoning"></ol></section>
+  <section><h2>Audit Trail · Hash-Chained</h2><div class="audit" id="audit"></div></section>
+</main>
+<footer>The system refused to trust the claim. It waited for evidence. Then it made a decision without pretending the remaining risks didn't exist.</footer>
+<script>
+let DATA=null, ROUND=2;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function render(){
+  const c=DATA.contract, v=DATA.verdict;
+  $("case-title").innerHTML=esc(c.id)+' <span class="thin">— '+esc(c.title)+'</span>';
+  $("case-meta").innerHTML=
+    `<span>Executor <b>${esc(c.executor)}</b></span>`+
+    `<span>Challenger <b>${esc(c.challenger)}</b></span>`+
+    `<span>Contract v${c.version} · <span class="mono">${esc(c.content_hash.slice(0,16))}…</span></span>`;
+  if(ROUND===1){
+    $("verdict-banner").innerHTML=
+      `<span class="outcome" style="color:var(--amber)">NEEDS EVIDENCE</span>`+
+      `<span class="conf">confidence 1.00 · arbiter not consulted</span>`+
+      `<span class="unc">Deterministic verification failed: required evidence
+       <b>phone_verification</b> for criterion AC-3 is absent. Acceptance is
+       blocked until the phone gate proof exists. The claim alone is not evidence.</span>`;
+  }else{
+    $("verdict-banner").innerHTML=
+      `<span class="outcome">${esc(v.outcome)}</span>`+
+      `<span class="conf">confidence ${Number(v.confidence).toFixed(2)} · conditional, warnings retained</span>`+
+      `<span class="unc">${esc(v.uncertainty)}</span>`;
+  }
+  $("contract").innerHTML=
+    `<p style="color:var(--paper);line-height:1.65">${esc(c.scope)}</p>`+
+    `<table><tr><th>Criterion</th><th>Description</th><th>Required evidence</th></tr>`+
+    c.criteria.map(k=>`<tr><td class="mono">${esc(k.id)}</td><td>${esc(k.description)}</td>
+      <td class="mono">${k.required_evidence.map(esc).join(", ")}</td></tr>`).join("")+
+    `</table><p class="refs" style="margin-top:10px">Constraints: ${c.constraints.map(esc).join(" · ")}</p>`;
+
+  const round1Types=["code_diff","test_report","audit_report"];
+  let cards=DATA.evidence
+    .filter(e=>ROUND===2||round1Types.includes(e.type)&&e.id!=="EV-0005")
+    .map(e=>`<div class="card${e.type==="phone_verification"?" paper":""}">
+      <span class="badge ok">integrity verified</span>
+      <h3>${esc(e.id)} · ${esc(e.type)}</h3>
+      <div class="sub">${esc(e.source)}<br>sha256 ${esc(e.sha256.slice(0,24))}… · ${e.size_bytes} bytes<br>captured ${esc(e.captured_at)}</div>
+    </div>`).join("");
+  if(ROUND===1){
+    cards+=`<div class="card absent"><span class="badge bad">absent</span>
+      <h3>phone_verification</h3>
+      <div class="sub">Required by AC-3. No artifact captured.<br>
+      The builder claims the pack is verified; the vault disagrees.</div></div>`;
+  }
+  $("evidence").innerHTML=cards;
+
+  let checks=DATA.verification.checks;
+  if(ROUND===1){
+    checks=checks.filter(k=>!k.name.includes("EV-0004")&&!k.name.includes("EV-0005"))
+      .map(k=>k.name==="required_evidence:AC-3:phone_verification"
+        ?{...k,passed:false,detail:"missing required evidence type 'phone_verification' for criterion AC-3",evidence_refs:[]}:k);
+  }
+  const passed=checks.filter(k=>k.passed).length;
+  $("checks").innerHTML=
+    `<p class="mono" style="color:var(--muted)">${passed}/${checks.length} checks passed`+
+    (ROUND===2?` · report hash ${esc(DATA.verification.report_hash.slice(0,16))}… (reproducible)`:"")+"</p>"+
+    `<table><tr><th>Check</th><th>Result</th><th>Detail</th></tr>`+
+    checks.map(k=>`<tr><td class="mono">${esc(k.name)}</td>
+      <td class="${k.passed?"pass":"fail"}">${k.passed?"PASS":"FAIL"}</td>
+      <td>${esc(k.detail)}</td></tr>`).join("")+"</table>";
+
+  const d=DATA.dispute;
+  let events=d.executor_claims.map(cl=>
+    `<div class="event"><div class="who">Executor claim</div><p>${esc(cl)}</p></div>`).join("");
+  events+=d.objections.filter(o=>ROUND===2||o.round===1).map(o=>
+    `<div class="event"><div class="who">Challenger objection · round ${o.round} · ${esc(o.id)}</div>
+     <p>${esc(o.statement)}</p><div class="refs">evidence refs: ${o.evidence_refs.map(esc).join(", ")}</div></div>`).join("");
+  $("dispute").innerHTML=events;
+
+  $("visual-section").style.display=ROUND===2?"":"none";
+  if(ROUND===2){
+    const vi=DATA.visual_inspection, ex=vi.extraction;
+    $("visual").innerHTML=
+      `<p style="color:var(--paper);line-height:1.65">Screenshot <span class="mono">${esc(vi.evidence_id)}</span>
+       inspected by <span class="mono">${esc(vi.model)}</span> via Nebius Token Factory.
+       Extraction cross-checked deterministically against claimed markers:
+       <b style="color:var(--green)">${vi.all_markers_match?"all markers match":"MISMATCH FLAGGED"}</b>.</p>`+
+      `<table><tr><th>Field</th><th>Seen in image</th><th>Match</th></tr>`+
+      vi.cross_checks.map(k=>`<tr><td class="mono">${esc(k.field)}</td><td>${esc(k.seen)}</td>
+        <td class="${k.match?"pass":"fail"}">${k.match?"MATCH":"MISMATCH"}</td></tr>`).join("")+
+      `</table><p class="refs" style="margin-top:10px">Inspector also flagged ${ex.visible_failures.length}
+       informational lines as visible failures; interpretation belongs to the deterministic
+       layer and arbiter, not the inspector alone.</p>`;
+    $("reasoning").innerHTML=(v.ai_analysis?.reasoning||[])
+      .map(r=>`<li>${esc(r)}</li>`).join("");
+  }else{
+    $("reasoning").innerHTML=
+      `<li>No arbiter reasoning exists for round 1. Deterministic failure
+       short-circuits arbitration: the system does not ask a model to
+       opine on missing evidence.</li>`;
+  }
+
+  $("audit").innerHTML=DATA.audit.map(a=>
+    `<div><span>#${a.seq}</span><span class="ev">${esc(a.event)}</span>
+     <span>${esc(a.at)}</span><span>hash ${esc(a.hash.slice(0,12))}…</span></div>`).join("");
+  $("btn-r1").classList.toggle("active",ROUND===1);
+  $("btn-r2").classList.toggle("active",ROUND===2);
+}
+$("btn-r1").onclick=()=>{ROUND=1;render()};
+$("btn-r2").onclick=()=>{ROUND=2;render()};
+fetch("case-data.json").then(r=>r.json()).then(d=>{DATA=d;render()})
+  .catch(e=>{$("case-title").textContent="Failed to load case-data.json: "+e});
+</script>
+</body>
+</html>
