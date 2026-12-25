@@ -19,6 +19,8 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import stat
+import threading
 import re
 import shutil
 import tempfile
@@ -34,8 +36,36 @@ DEFAULT_ROOT = Path(__file__).resolve().parent.parent / "data"
 
 # Identifiers become filesystem paths; anything outside this alphabet is
 # rejected so a hostile case/evidence id cannot traverse out of the store.
-_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
-_FILE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.json$")
+_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
+_FILE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.json\Z")
+
+
+MAX_ARTIFACT_BYTES = 64 * 1024 * 1024
+PROTECTED_FILES = {"contract.json", "audit.jsonl"}
+
+
+def read_regular_file(path: Path, cap: int = MAX_ARTIFACT_BYTES) -> bytes:
+    """Read a regular file with a size cap. FIFOs, devices and
+    unbounded symlinks are refused instead of hanging or OOMing."""
+    fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError(f"not a regular file: {path}")
+        if info.st_size > cap:
+            raise ValueError(f"file exceeds {cap} byte cap: {path}")
+        chunks, total = [], 0
+        while True:
+            chunk = os.read(fd, 1 << 20)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > cap:
+                raise ValueError(f"file exceeds {cap} byte cap: {path}")
+            chunks.append(chunk)
+        return b"".join(chunks)
+    finally:
+        os.close(fd)
 
 
 def validate_id(value: str, kind: str = "id") -> str:
@@ -87,22 +117,43 @@ class CaseStore:
         self.root = Path(root)
         (self.root / "cases").mkdir(parents=True, exist_ok=True)
 
+    _locks_guard = threading.Lock()
+    _locks: dict = {}
+    _local = threading.local()
+
     def _locked(self, case_id: str):
-        """Per-case advisory file lock: concurrent writers serialize
-        instead of racing the evidence index into duplicate IDs.
-        Single-host only; not a distributed lock."""
+        """Reentrant per-case lock serializing every case writer on this
+        host: in-process RLock plus an flock held by the outermost
+        entrant. Lock files live outside the case directory so locking
+        a nonexistent case cannot squat its id."""
         import contextlib
+        validate_id(case_id, "case id")
+        key = str((self.root / "cases" / case_id).resolve())
+        with CaseStore._locks_guard:
+            rlock = CaseStore._locks.setdefault(key, threading.RLock())
 
         @contextlib.contextmanager
         def _ctx():
-            d = self.case_dir(case_id)
-            d.mkdir(parents=True, exist_ok=True)
-            with open(d / ".lock", "a+") as lock_file:
-                fcntl.flock(lock_file, fcntl.LOCK_EX)
-                try:
-                    yield
-                finally:
-                    fcntl.flock(lock_file, fcntl.LOCK_UN)
+            with rlock:
+                depth = getattr(CaseStore._local, "depth", {})
+                if depth.get(key, 0) > 0:
+                    depth[key] += 1
+                    try:
+                        yield
+                    finally:
+                        depth[key] -= 1
+                    return
+                lock_dir = self.root / ".locks"
+                lock_dir.mkdir(parents=True, exist_ok=True)
+                with open(lock_dir / f"{case_id}.lock", "a+") as lf:
+                    fcntl.flock(lf, fcntl.LOCK_EX)
+                    depth[key] = 1
+                    CaseStore._local.depth = depth
+                    try:
+                        yield
+                    finally:
+                        depth[key] = 0
+                        fcntl.flock(lf, fcntl.LOCK_UN)
         return _ctx()
 
     def case_dir(self, case_id: str) -> Path:
@@ -135,6 +186,10 @@ class CaseStore:
         if data.get("content_hash") != contract.content_hash():
             raise ValueError(f"contract {case_id} hash mismatch: "
                              "stored contract was altered")
+        errors = validate_contract(contract)
+        if errors:
+            raise ValueError(f"stored contract {case_id} violates "
+                             "invariants: " + "; ".join(errors))
         return contract
 
     def amend_contract(self, case_id: str, updated: Contract,
@@ -180,11 +235,23 @@ class CaseStore:
             raise FileNotFoundError(f"case {case_id} does not exist")
         index = self._evidence_index(case_id)
         digest = sha256_hex(data)
+        if len(data) > MAX_ARTIFACT_BYTES:
+            raise ValueError("evidence exceeds size cap")
         for existing in index:
             if existing["sha256"] == digest and existing["type"] == type:
-                return EvidenceRecord(**existing)  # dedup: same bytes+type
+                audit = self.load_audit(case_id)
+                audit.append("evidence_resubmitted",
+                             {"id": existing["id"], "type": type,
+                              "source": source},
+                             at=captured_at or _now())
+                self._write_audit(d, audit)
+                return EvidenceRecord(**existing)  # dedup, but visible
+        next_n = 1 + max(
+            (int(r["id"].split("-")[1]) for r in index
+             if r["id"].startswith("EV-") and r["id"][3:].isdigit()),
+            default=0)
         record = EvidenceRecord(
-            id=f"EV-{len(index) + 1:04d}", type=type, source=source,
+            id=f"EV-{next_n:04d}", type=type, source=source,
             sha256=digest, size_bytes=len(data),
             captured_at=captured_at or _now(), metadata=metadata or {})
         self._write_bytes(d / "evidence" / f"{record.id}.bin", data)
@@ -207,19 +274,45 @@ class CaseStore:
 
     def evidence_blob(self, case_id: str, evidence_id: str) -> bytes:
         validate_id(evidence_id, "evidence id")
-        return (self.case_dir(case_id) / "evidence"
-                / f"{evidence_id}.bin").read_bytes()
+        return read_regular_file(self.case_dir(case_id) / "evidence"
+                                 / f"{evidence_id}.bin")
 
     def verify_evidence(self, case_id: str) -> list[dict]:
-        """Re-hash every artifact from disk; index alone is never trusted."""
+        """Re-hash every artifact from disk and cross-check each index
+        record against its evidence_captured audit payload: relabeling
+        type/source/metadata in the index alone fails verification."""
+        captured = {}
+        for entry in self.load_audit(case_id).entries:
+            if entry.get("event") == "evidence_captured":
+                payload = entry.get("payload", {})
+                captured[payload.get("id")] = payload
         results = []
+        for record in self.evidence_records(case_id):
+            payload = captured.get(record.id)
+            if payload is None:
+                results.append({"id": record.id, "type": record.type,
+                                "ok": False,
+                                "detail": "no evidence_captured audit entry"})
+            elif (payload.get("type") != record.type
+                    or payload.get("source") != record.source
+                    or payload.get("sha256") != record.sha256
+                    or payload.get("metadata", {}) != record.metadata):
+                results.append({"id": record.id, "type": record.type,
+                                "ok": False,
+                                "detail": "INDEX TAMPER: record differs from "
+                                          "captured audit payload"})
         for record in self.evidence_records(case_id):
             p = self.case_dir(case_id) / "evidence" / f"{record.id}.bin"
             if not p.exists():
                 results.append({"id": record.id, "type": record.type,
                                 "ok": False, "detail": "artifact missing"})
                 continue
-            data = p.read_bytes()
+            try:
+                data = read_regular_file(p)
+            except (ValueError, OSError) as exc:
+                results.append({"id": record.id, "type": record.type,
+                                "ok": False, "detail": str(exc)})
+                continue
             ok = (sha256_hex(data) == record.sha256
                   and len(data) == record.size_bytes)
             results.append({"id": record.id, "type": record.type, "ok": ok,
@@ -242,10 +335,11 @@ class CaseStore:
     # --- checkpoint ----------------------------------------------------
     def append_audit(self, case_id: str, event: str, payload: dict,
                      at: str | None = None) -> dict:
-        audit = self.load_audit(case_id)
-        entry = audit.append(event, payload, at=at or _now())
-        self._write_audit(self.case_dir(case_id), audit)
-        return entry
+        with self._locked(case_id):
+            audit = self.load_audit(case_id)
+            entry = audit.append(event, payload, at=at or _now())
+            self._write_audit(self.case_dir(case_id), audit)
+            return entry
 
     def checkpoint(self, case_id: str) -> dict:
         """Root hash over the whole case manifest: contract, evidence
@@ -259,15 +353,23 @@ class CaseStore:
         d = self.case_dir(case_id)
         artifacts = {}
         for name in ("dispute.json", "verification.json", "verdict.json",
-                     "visual_inspection.json", "notes.json"):
+                     "visual_inspection.json", "notes.json", "rerun.json",
+                     "evidence/index.json"):
             p = d / name
             if p.exists():
                 artifacts[name] = sha256_hex(p.read_bytes())
         material = {
             "case_id": case_id,
             "contract_hash": contract.content_hash(),
-            "evidence": {r.id: sha256_hex(self.evidence_blob(case_id, r.id))
+            "evidence": {r.id: {"bytes": sha256_hex(
+                             self.evidence_blob(case_id, r.id)),
+                             "type": r.type, "source": r.source,
+                             "metadata": r.metadata,
+                             "captured_at": r.captured_at}
                          for r in self.evidence_records(case_id)},
+            "contract_priors": {
+                p.name: sha256_hex(p.read_bytes())
+                for p in sorted(d.glob("contract.v*.json"))},
             "artifacts": artifacts,
             "audit_entries": len(audit.entries),
             "audit_head": audit.entries[-1]["hash"] if audit.entries else None,
@@ -279,16 +381,24 @@ class CaseStore:
 
     def verify_checkpoint(self, case_id: str, published_root: str) -> bool:
         # A broken internal chain invalidates the checkpoint even if the
-        # head hash and entry count were preserved.
-        if not self.load_audit(case_id).verify_chain():
+        # head hash and entry count were preserved. Any inconsistency
+        # is a False, never an exception leaking as a crash.
+        try:
+            if not self.load_audit(case_id).verify_chain():
+                return False
+            return self.checkpoint(case_id)["root_hash"] == published_root
+        except Exception:
             return False
-        return self.checkpoint(case_id)["root_hash"] == published_root
 
     # --- dispute / verdict (Stage 2/3 build on these) ------------------
     def save_json(self, case_id: str, name: str, payload: dict) -> None:
         if not _FILE_RE.match(name or "") or ".." in name:
             raise ValueError(f"invalid file name: {name!r}")
-        self._write_json(self.case_dir(case_id) / name, payload)
+        if name in PROTECTED_FILES:
+            raise ValueError(f"{name} is protected; use the contract/"
+                             "audit APIs, not save_json")
+        with self._locked(case_id):
+            self._write_json(self.case_dir(case_id) / name, payload)
 
     def load_json(self, case_id: str, name: str) -> dict | None:
         if not _FILE_RE.match(name or "") or ".." in name:
