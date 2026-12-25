@@ -99,11 +99,14 @@ def cross_check(extraction: dict, metadata: dict) -> list[dict]:
     undispositioned = []
     for failure in failures:
         text = str(failure).lower()
+        known_refs = set(metadata.get("_evidence_ids") or [])
         ok = any(
-            d.get("match", "").lower() in text
+            str(d.get("match", "")).strip()
+            and str(d.get("match", "")).lower() in text
             and d.get("status") in ("accepted_risk", "out_of_scope")
             and str(d.get("reason", "")).strip()
             and str(d.get("ref", "")).strip()
+            and (not known_refs or d.get("ref") in known_refs)
             for d in dispositions)
         if not ok:
             undispositioned.append(failure)
@@ -168,6 +171,7 @@ def inspect_evidence(store: CaseStore, case_id: str, evidence_id: str,
         "cross_checks": cross_check(
             extraction,
             {**record.metadata,
+             "_evidence_ids": [r.id for r in store.evidence_records(case_id)],
              **({"failure_dispositions":
                  (store.load_json(case_id, "notes.json") or {})
                  .get("failure_dispositions")}
