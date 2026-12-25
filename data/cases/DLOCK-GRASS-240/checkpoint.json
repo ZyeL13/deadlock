@@ -1,0 +1,14 @@
+{
+  "case_id": "DLOCK-GRASS-240",
+  "contract_hash": "d69105b70f599f6db1769dd1c7d59a3b2bd703d78697d62c9b7546aba4159fc3",
+  "evidence": {
+    "EV-0001": "a3da6174c72607543fd7b25eb591f05fe30c0d75e6a3263664ab0b5913111525",
+    "EV-0002": "929ee75766d34bd7c9b0cde2acfa91826d78530b21e8d7a2284b113b3b1e027f",
+    "EV-0003": "f8eeadd7c6c3be7c4ac88b2a0c09411c71d4332e3ea2442444efd77dbc403c4b",
+    "EV-0004": "ba6d88dc6c1bcdf0db2feb12ed101438cebd575a0b95b7a30ed2465187c177a9",
+    "EV-0005": "390efefcd2a6172303c89cc045b1d1509c4c4f9dc72d2cf491e5b5ddaa4e349f"
+  },
+  "audit_entries": 16,
+  "audit_head": "113781ed49d49177a4d53e2b1528c3176fa2e4329dfcff58021874d23ac04a37",
+  "root_hash": "15b8418b4cf13215c1fac5e9b87ef8955ccb54bdf208452fac61d93f88813064"
+}
