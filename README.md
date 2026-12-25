@@ -73,12 +73,18 @@ touching the core engine:
 
 ```python
 from deadlock.api import DeadlockClient
-client = DeadlockClient()
-client.create_contract(case_id, title, scope, executor, challenger, criteria)
-client.submit_evidence(case_id, "test_report", data, source="ci")
-client.raise_dispute(case_id, claims=[...], objections=[...])
-verdict = client.request_verdict(case_id)   # live Nemotron by default
-trail = client.get_audit_trail(case_id)     # chain + checkpoint root
+admin = DeadlockClient()
+admin.register_actor("builder-agent", "builder-secret")
+admin.register_actor("auditor-agent", "auditor-secret")
+builder = DeadlockClient(actor="builder-agent", secret="builder-secret")
+auditor = DeadlockClient(actor="auditor-agent", secret="auditor-secret")
+builder.create_contract(case_id, title, scope, "builder-agent",
+                        "auditor-agent", criteria)
+builder.submit_evidence(case_id, "test_report", data, source="ci")
+builder.raise_dispute(case_id, claims=[...])
+auditor.object(case_id, "objection text", ["EV-0001"])
+verdict = builder.request_verdict(case_id)  # live Nemotron by default
+trail = builder.get_audit_trail(case_id)    # chain + checkpoint root
 ```
 
 `examples/two_agents.py` runs a builder agent and an auditor agent
@@ -111,10 +117,10 @@ serialize on a per-case file lock.
 
 ## Run it
 
-Python 3 standard library only. No dependencies. 46 tests.
+Python 3 standard library only. No dependencies. 53 tests.
 
 ```bash
-for t in spike stage1 stage2 stage3 stage4 hardening api perfection; do python3 tests/test_$t.py; done
+for t in spike stage1 stage2 stage3 stage4 hardening api perfection audit_regressions; do python3 tests/test_$t.py; done
 python3 -m deadlock.cli list
 python3 -m deadlock.cli verify DLOCK-GRASS-240
 ```
@@ -135,7 +141,12 @@ of test reports, not re-execution; tamper-evident history, with the
 flagship case checkpoint root published here so a whole-history
 rewrite is detectable:
 
-`DLOCK-GRASS-240` root: `66ea15090021add13b0fd60fed044efb6f11205295ecac9a35ba0bbb74cbcb0d`
+`DLOCK-GRASS-240` root: `e6ad75215ee74e60fde9efdca75ef50b4d0ed9a0fdf08176ed1d226069432c3b`
+
+Flagship record note: the stored case begins at the migrated
+round-2 state; round 1 in the demo UI is reconstructed from that
+record (the missing-evidence mechanism itself is covered by tests
+and the adversarial benchmark), not a separate stored artifact.
 
 ## Honest limitations
 
