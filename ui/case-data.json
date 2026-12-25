@@ -1,0 +1,798 @@
+{
+  "contract": {
+    "id": "DLOCK-GRASS-240",
+    "title": "Grass v2.4.0 usable pack shipped and verified",
+    "scope": "args/env/file/sleep/strings/headers usable pack on base 6d8a5ad, residual v2.3.2 parser LOWs closed, verified on the target platform (Android/Termux).",
+    "executor": "Grass builder agent",
+    "challenger": "Grass auditor agent",
+    "criteria": [
+      {
+        "id": "AC-1",
+        "description": "Usable pack implemented; change visible in commit diff",
+        "required_evidence": [
+          "code_diff"
+        ]
+      },
+      {
+        "id": "AC-2",
+        "description": "Test suite green with recorded counts",
+        "required_evidence": [
+          "test_report"
+        ]
+      },
+      {
+        "id": "AC-3",
+        "description": "Verified on target platform (Android/Termux phone gate)",
+        "required_evidence": [
+          "phone_verification"
+        ]
+      },
+      {
+        "id": "AC-4",
+        "description": "Residual audit findings dispositioned in build report",
+        "required_evidence": [
+          "audit_report"
+        ]
+      }
+    ],
+    "constraints": [
+      "No shell exec",
+      "No float",
+      "No insecure flag",
+      "Phone gate is part of done (v2.3.1 precedent)"
+    ],
+    "version": 1,
+    "content_hash": "d69105b70f599f6db1769dd1c7d59a3b2bd703d78697d62c9b7546aba4159fc3"
+  },
+  "evidence": [
+    {
+      "id": "EV-0001",
+      "type": "code_diff",
+      "source": "git show --stat 8c4f31e",
+      "sha256": "a3da6174c72607543fd7b25eb591f05fe30c0d75e6a3263664ab0b5913111525",
+      "size_bytes": 3500,
+      "captured_at": "2026-12-21T00:10:00+07:00",
+      "metadata": {
+        "commit": "8c4f31e4f6cccd49791a2e3d0679ad8040b74274"
+      }
+    },
+    {
+      "id": "EV-0002",
+      "type": "test_report",
+      "source": "BUILD-REPORT.md \u00a750 (recorded)",
+      "sha256": "929ee75766d34bd7c9b0cde2acfa91826d78530b21e8d7a2284b113b3b1e027f",
+      "size_bytes": 178,
+      "captured_at": "2026-12-21T00:10:00+07:00",
+      "metadata": {
+        "fresh_run": false
+      }
+    },
+    {
+      "id": "EV-0003",
+      "type": "audit_report",
+      "source": "BUILD-REPORT.md \u00a750",
+      "sha256": "f8eeadd7c6c3be7c4ac88b2a0c09411c71d4332e3ea2442444efd77dbc403c4b",
+      "size_bytes": 42495,
+      "captured_at": "2026-12-21T00:10:00+07:00",
+      "metadata": {
+        "section": 50
+      }
+    },
+    {
+      "id": "EV-0004",
+      "type": "phone_verification",
+      "source": "zyel Termux screenshot 2026-12-21 00:18 WIB",
+      "sha256": "ba6d88dc6c1bcdf0db2feb12ed101438cebd575a0b95b7a30ed2465187c177a9",
+      "size_bytes": 201595,
+      "captured_at": "2026-12-21T00:42:00+07:00",
+      "metadata": {
+        "markers": [
+          "v2.4.0",
+          "Rust 238",
+          "Go 21",
+          "harness 573",
+          "OUT-OF-CLAIM 32 KiB",
+          "fallback 2/3"
+        ]
+      }
+    },
+    {
+      "id": "EV-0005",
+      "type": "audit_report",
+      "source": "external auditor report (Grass v2.4.0)",
+      "sha256": "390efefcd2a6172303c89cc045b1d1509c4c4f9dc72d2cf491e5b5ddaa4e349f",
+      "size_bytes": 11577,
+      "captured_at": "2026-12-21T00:42:00+07:00",
+      "metadata": {
+        "high": 0,
+        "medium": 2,
+        "verdict": "PASS WITH WARNINGS"
+      }
+    }
+  ],
+  "dispute": {
+    "contract_id": "DLOCK-GRASS-240",
+    "current_round": 2,
+    "executor_claims": [
+      "Grass v2.4.0 shipped: usable pack implemented, all tests passed (259 tests: 238 Rust + 21 Go, harness 573/573), residual v2.3.2 parser LOWs closed."
+    ],
+    "max_rounds": 3,
+    "objections": [
+      {
+        "by": "Grass auditor agent",
+        "evidence_refs": [
+          "EV-0003"
+        ],
+        "id": "OBJ-001",
+        "round": 1,
+        "statement": "Phone v2.4.0 NOT VERIFIED (BUILD-REPORT \u00a750). The target platform is Android/Termux and the phone gate is part of done \u2014 v2.3.1 exists precisely because that gate went red on v2.3.0. No phone evidence, no acceptance."
+      },
+      {
+        "by": "Grass auditor agent",
+        "evidence_refs": [
+          "EV-0005"
+        ],
+        "id": "OBJ-002",
+        "round": 2,
+        "statement": "External audit: PASS WITH WARNINGS, no HIGH, but two MEDIUM file findings \u2014 write_file can replace a special file/device node in a writable directory, and reading a FIFO blocks forever. Acceptance must not pretend these do not exist."
+      }
+    ],
+    "status": "open"
+  },
+  "verification": {
+    "all_passed": true,
+    "case_id": "DLOCK-GRASS-240",
+    "checks": [
+      {
+        "detail": "1 artifact(s) of type 'code_diff' present",
+        "evidence_refs": [
+          "EV-0001"
+        ],
+        "name": "required_evidence:AC-1:code_diff",
+        "passed": true
+      },
+      {
+        "detail": "1 artifact(s) of type 'test_report' present",
+        "evidence_refs": [
+          "EV-0002"
+        ],
+        "name": "required_evidence:AC-2:test_report",
+        "passed": true
+      },
+      {
+        "detail": "1 artifact(s) of type 'phone_verification' present",
+        "evidence_refs": [
+          "EV-0004"
+        ],
+        "name": "required_evidence:AC-3:phone_verification",
+        "passed": true
+      },
+      {
+        "detail": "2 artifact(s) of type 'audit_report' present",
+        "evidence_refs": [
+          "EV-0003",
+          "EV-0005"
+        ],
+        "name": "required_evidence:AC-4:audit_report",
+        "passed": true
+      },
+      {
+        "detail": "sha256 matches capture (a3da6174c726\u2026)",
+        "evidence_refs": [
+          "EV-0001"
+        ],
+        "name": "integrity:EV-0001",
+        "passed": true
+      },
+      {
+        "detail": "sha256 matches capture (929ee75766d3\u2026)",
+        "evidence_refs": [
+          "EV-0002"
+        ],
+        "name": "integrity:EV-0002",
+        "passed": true
+      },
+      {
+        "detail": "sha256 matches capture (f8eeadd7c6c3\u2026)",
+        "evidence_refs": [
+          "EV-0003"
+        ],
+        "name": "integrity:EV-0003",
+        "passed": true
+      },
+      {
+        "detail": "sha256 matches capture (ba6d88dc6c1b\u2026)",
+        "evidence_refs": [
+          "EV-0004"
+        ],
+        "name": "integrity:EV-0004",
+        "passed": true
+      },
+      {
+        "detail": "sha256 matches capture (390efefcd2a6\u2026)",
+        "evidence_refs": [
+          "EV-0005"
+        ],
+        "name": "integrity:EV-0005",
+        "passed": true
+      },
+      {
+        "detail": "259/259 passed, 0 failed",
+        "evidence_refs": [
+          "EV-0002"
+        ],
+        "name": "test_report:EV-0002",
+        "passed": true
+      },
+      {
+        "detail": "claim matches test report",
+        "evidence_refs": [
+          "EV-0002"
+        ],
+        "name": "claim_consistency:all_tests_passed",
+        "passed": true
+      }
+    ],
+    "contract_hash": "d69105b70f599f6db1769dd1c7d59a3b2bd703d78697d62c9b7546aba4159fc3",
+    "contract_version": 1,
+    "evidence": [
+      {
+        "id": "EV-0001",
+        "sha256": "a3da6174c72607543fd7b25eb591f05fe30c0d75e6a3263664ab0b5913111525",
+        "type": "code_diff"
+      },
+      {
+        "id": "EV-0002",
+        "sha256": "929ee75766d34bd7c9b0cde2acfa91826d78530b21e8d7a2284b113b3b1e027f",
+        "type": "test_report"
+      },
+      {
+        "id": "EV-0003",
+        "sha256": "f8eeadd7c6c3be7c4ac88b2a0c09411c71d4332e3ea2442444efd77dbc403c4b",
+        "type": "audit_report"
+      },
+      {
+        "id": "EV-0004",
+        "sha256": "ba6d88dc6c1bcdf0db2feb12ed101438cebd575a0b95b7a30ed2465187c177a9",
+        "type": "phone_verification"
+      },
+      {
+        "id": "EV-0005",
+        "sha256": "390efefcd2a6172303c89cc045b1d1509c4c4f9dc72d2cf491e5b5ddaa4e349f",
+        "type": "audit_report"
+      }
+    ],
+    "passed": 11,
+    "report_hash": "135bf5d2dca035d2c80d3205c2dcf20f7789857719a5bf38f1fa25e07d6c9d36",
+    "total": 11,
+    "verified_at": "2026-12-24T19:11:17.473624+00:00"
+  },
+  "visual_inspection": {
+    "all_markers_match": true,
+    "case_id": "DLOCK-GRASS-240",
+    "cross_checks": [
+      {
+        "expected": 238,
+        "field": "rust_tests_passed",
+        "match": true,
+        "seen": 238
+      },
+      {
+        "expected": 21,
+        "field": "go_tests_passed",
+        "match": true,
+        "seen": 21
+      },
+      {
+        "expected": 573,
+        "field": "harness_passed",
+        "match": true,
+        "seen": 573
+      },
+      {
+        "expected": 0,
+        "field": "harness_leak_fail",
+        "match": true,
+        "seen": 0
+      },
+      {
+        "expected": "contains v2.4.0",
+        "field": "app_name_and_version",
+        "match": true,
+        "seen": "Grass v2.4.0"
+      },
+      {
+        "expected": "contains ALL CHECKS PASSED",
+        "field": "overall_result_line",
+        "match": true,
+        "seen": "RESULT: ALL CHECKS PASSED"
+      }
+    ],
+    "evidence_id": "EV-0004",
+    "evidence_sha256": "ba6d88dc6c1bcdf0db2feb12ed101438cebd575a0b95b7a30ed2465187c177a9",
+    "extraction": {
+      "_model": "nvidia/Nemotron-3.5-Super-VL",
+      "_usage": {
+        "completion_tokens": 7858,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": null,
+          "audio_tokens": null,
+          "reasoning_tokens": 7642,
+          "rejected_prediction_tokens": null
+        },
+        "prompt_tokens": 1321,
+        "prompt_tokens_details": {
+          "audio_tokens": null,
+          "cached_tokens": 0,
+          "created_cache_tokens": 0,
+          "multimodal_tokens": {
+            "image": 1175
+          }
+        },
+        "total_tokens": 9179
+      },
+      "app_name_and_version": "Grass v2.4.0",
+      "fallback_ratio": "2/3",
+      "go_tests_passed": 21,
+      "harness_leak_fail": 0,
+      "harness_passed": 573,
+      "out_of_claim_ulimit": "ulimit <= 32",
+      "overall_result_line": "RESULT: ALL CHECKS PASSED",
+      "platform": "Termux ARM64",
+      "rust_tests_passed": 238,
+      "visible_failures": [
+        "leak enforcement fail: rss (cap 63684 KB, RSS growth allowance 8192 KB)",
+        "OUT-OF-CLAIM: ulimit <= 32: trivial program cannot start on this platform (exit -1, stdio \"\", stderr \"\"), fallback assertion not run at this size - below the platform startup floor, outside the claim"
+      ]
+    },
+    "inspected_at": "2026-12-24T20:19:43.913592+00:00",
+    "model": "nvidia/Nemotron-3.5-Super-VL",
+    "schema_errors": [],
+    "usage": {
+      "completion_tokens": 7858,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": null,
+        "audio_tokens": null,
+        "reasoning_tokens": 7642,
+        "rejected_prediction_tokens": null
+      },
+      "prompt_tokens": 1321,
+      "prompt_tokens_details": {
+        "audio_tokens": null,
+        "cached_tokens": 0,
+        "created_cache_tokens": 0,
+        "multimodal_tokens": {
+          "image": 1175
+        }
+      },
+      "total_tokens": 9179
+    }
+  },
+  "verdict": {
+    "ai_analysis": {
+      "confidence": 0.93,
+      "model": "nvidia/Nemotron-3.5-Super-VL",
+      "provider": "token-factory",
+      "reasoning": [
+        "All four acceptance criteria have required evidence present and deterministic checks passed: AC-1 code_diff (EV-0001), AC-2 test_report (EV-0002, 259/259 passed), AC-3 phone_verification (EV-0004, screenshot RESULT: ALL CHECKS PASSED), AC-4 audit_report (EV-0003 and EV-0005).",
+        "Integrity checks for all five evidence artifacts passed (sha256 matches capture).",
+        "OBJ-001 is refuted by evidence: phone verification artifact EV-0004 exists and record notes confirm the phone gate overall line passed; the v2.3.1 precedent does not override current verified evidence.",
+        "OBJ-002 is noted as residual risk but does not fail AC-4: the two MEDIUM findings are dispositioned in the build record (owner authorized fix plus speed package as v2.4.1), satisfying 'dispositioned in build report'; they are not grounds for rejection because the criterion is disposition, not pre-fix re-audit.",
+        "Executor claim consistency verified: test report matches the claim that all 259 tests passed."
+      ],
+      "recommendation": "ACCEPTED",
+      "uncertainty": "Residual MEDIUM audit findings (write_file special-file/device replacement; FIFO read block) are acknowledged and dispositioned for fix in v2.4.1 but not yet applied or re-audited at verdict time; phone verification screenshot includes out-of-claim markers (32 KiB, fallback 2/3) although the overall result line states ALL CHECKS PASSED.",
+      "usage": {
+        "completion_tokens": 2451,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": null,
+          "audio_tokens": null,
+          "reasoning_tokens": 2076,
+          "rejected_prediction_tokens": null
+        },
+        "prompt_tokens": 2459,
+        "prompt_tokens_details": {
+          "audio_tokens": null,
+          "cached_tokens": 0,
+          "created_cache_tokens": 0,
+          "multimodal_tokens": null
+        },
+        "total_tokens": 4910
+      }
+    },
+    "confidence": 0.93,
+    "contract_hash": "d69105b70f599f6db1769dd1c7d59a3b2bd703d78697d62c9b7546aba4159fc3",
+    "contract_id": "DLOCK-GRASS-240",
+    "decided_at": "2026-12-24T19:11:17.473624+00:00",
+    "deterministic_checks": [
+      {
+        "detail": "1 artifact(s) of type 'code_diff' present",
+        "evidence_refs": [
+          "EV-0001"
+        ],
+        "name": "required_evidence:AC-1:code_diff",
+        "passed": true
+      },
+      {
+        "detail": "1 artifact(s) of type 'test_report' present",
+        "evidence_refs": [
+          "EV-0002"
+        ],
+        "name": "required_evidence:AC-2:test_report",
+        "passed": true
+      },
+      {
+        "detail": "1 artifact(s) of type 'phone_verification' present",
+        "evidence_refs": [
+          "EV-0004"
+        ],
+        "name": "required_evidence:AC-3:phone_verification",
+        "passed": true
+      },
+      {
+        "detail": "2 artifact(s) of type 'audit_report' present",
+        "evidence_refs": [
+          "EV-0003",
+          "EV-0005"
+        ],
+        "name": "required_evidence:AC-4:audit_report",
+        "passed": true
+      },
+      {
+        "detail": "sha256 matches capture (a3da6174c726\u2026)",
+        "evidence_refs": [
+          "EV-0001"
+        ],
+        "name": "integrity:EV-0001",
+        "passed": true
+      },
+      {
+        "detail": "sha256 matches capture (929ee75766d3\u2026)",
+        "evidence_refs": [
+          "EV-0002"
+        ],
+        "name": "integrity:EV-0002",
+        "passed": true
+      },
+      {
+        "detail": "sha256 matches capture (f8eeadd7c6c3\u2026)",
+        "evidence_refs": [
+          "EV-0003"
+        ],
+        "name": "integrity:EV-0003",
+        "passed": true
+      },
+      {
+        "detail": "sha256 matches capture (ba6d88dc6c1b\u2026)",
+        "evidence_refs": [
+          "EV-0004"
+        ],
+        "name": "integrity:EV-0004",
+        "passed": true
+      },
+      {
+        "detail": "sha256 matches capture (390efefcd2a6\u2026)",
+        "evidence_refs": [
+          "EV-0005"
+        ],
+        "name": "integrity:EV-0005",
+        "passed": true
+      },
+      {
+        "detail": "259/259 passed, 0 failed",
+        "evidence_refs": [
+          "EV-0002"
+        ],
+        "name": "test_report:EV-0002",
+        "passed": true
+      },
+      {
+        "detail": "claim matches test report",
+        "evidence_refs": [
+          "EV-0002"
+        ],
+        "name": "claim_consistency:all_tests_passed",
+        "passed": true
+      }
+    ],
+    "evidence_refs": [
+      "EV-0001",
+      "EV-0002",
+      "EV-0003",
+      "EV-0004",
+      "EV-0005"
+    ],
+    "outcome": "ACCEPTED",
+    "rationale": "All four acceptance criteria have required evidence present and deterministic checks passed: AC-1 code_diff (EV-0001), AC-2 test_report (EV-0002, 259/259 passed), AC-3 phone_verification (EV-0004, screenshot RESULT: ALL CHECKS PASSED), AC-4 audit_report (EV-0003 and EV-0005). Integrity checks for all five evidence artifacts passed (sha256 matches capture). OBJ-001 is refuted by evidence: phone verification artifact EV-0004 exists and record notes confirm the phone gate overall line passed; the v2.3.1 precedent does not override current verified evidence. OBJ-002 is noted as residual risk but does not fail AC-4: the two MEDIUM findings are dispositioned in the build record (owner authorized fix plus speed package as v2.4.1), satisfying 'dispositioned in build report'; they are not grounds for rejection because the criterion is disposition, not pre-fix re-audit. Executor claim consistency verified: test report matches the claim that all 259 tests passed.",
+    "reproducibility_hash": "aae07aeaa61c500b5c5af09ed812ff826e2c13881a4c4bf8d5c57e868a3bdb65",
+    "uncertainty": "Residual MEDIUM audit findings (write_file special-file/device replacement; FIFO read block) are acknowledged and dispositioned for fix in v2.4.1 but not yet applied or re-audited at verdict time; phone verification screenshot includes out-of-claim markers (32 KiB, fallback 2/3) although the overall result line states ALL CHECKS PASSED.",
+    "verification_report_hash": "135bf5d2dca035d2c80d3205c2dcf20f7789857719a5bf38f1fa25e07d6c9d36"
+  },
+  "notes": {
+    "medium_findings_disposition": "External audit PASS WITH WARNINGS, 0 HIGH, 2 MEDIUM (write_file special-file replacement; FIFO read block). Owner authorized fix plus speed package as v2.4.1 on 2026-12-21; fix not yet applied or re-audited at verdict time.",
+    "phone_gate_markers": "OUT-OF-CLAIM 32 KiB and fallback 2/3 are expected pass markers defined in BUILD-REPORT section 50: below the platform startup floor the trivial program cannot start, so the fallback assertion is out of claim at that size; 2/3 fallback assertions ran and passed. Screenshot overall line: RESULT: ALL CHECKS PASSED.",
+    "round_history": "Round 1 NEEDS EVIDENCE (phone gate evidence absent). Round 2 evidence submitted and hashed."
+  },
+  "audit": [
+    {
+      "at": "2026-12-21T00:05:00+07:00",
+      "event": "contract_created",
+      "hash": "ec1e5e825b9b66c5f44509e161489ba969b37c332e0f5b923b0fbe87d550dc9d",
+      "payload": {
+        "challenger": "Grass auditor agent",
+        "constraints": [
+          "No shell exec",
+          "No float",
+          "No insecure flag",
+          "Phone gate is part of done (v2.3.1 precedent)"
+        ],
+        "content_hash": "d69105b70f599f6db1769dd1c7d59a3b2bd703d78697d62c9b7546aba4159fc3",
+        "criteria": [
+          {
+            "description": "Usable pack implemented; change visible in commit diff",
+            "id": "AC-1",
+            "required_evidence": [
+              "code_diff"
+            ]
+          },
+          {
+            "description": "Test suite green with recorded counts",
+            "id": "AC-2",
+            "required_evidence": [
+              "test_report"
+            ]
+          },
+          {
+            "description": "Verified on target platform (Android/Termux phone gate)",
+            "id": "AC-3",
+            "required_evidence": [
+              "phone_verification"
+            ]
+          },
+          {
+            "description": "Residual audit findings dispositioned in build report",
+            "id": "AC-4",
+            "required_evidence": [
+              "audit_report"
+            ]
+          }
+        ],
+        "executor": "Grass builder agent",
+        "id": "DLOCK-GRASS-240",
+        "scope": "args/env/file/sleep/strings/headers usable pack on base 6d8a5ad, residual v2.3.2 parser LOWs closed, verified on the target platform (Android/Termux).",
+        "title": "Grass v2.4.0 usable pack shipped and verified",
+        "version": 1
+      },
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "seq": 1
+    },
+    {
+      "at": "2026-12-21T00:10:00+07:00",
+      "event": "evidence_captured",
+      "hash": "7e0b6a8a4e20eb25a6eb241e82897d7e2275ae719027a6ec57b25a358f57c02f",
+      "payload": {
+        "captured_at": "2026-12-21T00:10:00+07:00",
+        "id": "EV-0001",
+        "metadata": {
+          "commit": "8c4f31e4f6cccd49791a2e3d0679ad8040b74274"
+        },
+        "sha256": "a3da6174c72607543fd7b25eb591f05fe30c0d75e6a3263664ab0b5913111525",
+        "size_bytes": 3500,
+        "source": "git show --stat 8c4f31e",
+        "type": "code_diff"
+      },
+      "prev_hash": "ec1e5e825b9b66c5f44509e161489ba969b37c332e0f5b923b0fbe87d550dc9d",
+      "seq": 2
+    },
+    {
+      "at": "2026-12-21T00:10:00+07:00",
+      "event": "evidence_captured",
+      "hash": "f82feb08660b567400834d934cc3df22421789db2ced230b593dc8a40ea64c1c",
+      "payload": {
+        "captured_at": "2026-12-21T00:10:00+07:00",
+        "id": "EV-0002",
+        "metadata": {
+          "fresh_run": false
+        },
+        "sha256": "929ee75766d34bd7c9b0cde2acfa91826d78530b21e8d7a2284b113b3b1e027f",
+        "size_bytes": 178,
+        "source": "BUILD-REPORT.md \u00a750 (recorded)",
+        "type": "test_report"
+      },
+      "prev_hash": "7e0b6a8a4e20eb25a6eb241e82897d7e2275ae719027a6ec57b25a358f57c02f",
+      "seq": 3
+    },
+    {
+      "at": "2026-12-21T00:10:00+07:00",
+      "event": "evidence_captured",
+      "hash": "e52ed9e8323ce538a6f296e0e1ec34442eee0836c9a49b1cef184427601ac2d8",
+      "payload": {
+        "captured_at": "2026-12-21T00:10:00+07:00",
+        "id": "EV-0003",
+        "metadata": {
+          "section": 50
+        },
+        "sha256": "f8eeadd7c6c3be7c4ac88b2a0c09411c71d4332e3ea2442444efd77dbc403c4b",
+        "size_bytes": 42495,
+        "source": "BUILD-REPORT.md \u00a750",
+        "type": "audit_report"
+      },
+      "prev_hash": "f82feb08660b567400834d934cc3df22421789db2ced230b593dc8a40ea64c1c",
+      "seq": 4
+    },
+    {
+      "at": "2026-12-21T00:42:00+07:00",
+      "event": "evidence_captured",
+      "hash": "08f8a9243059130da27881fea9dac5c2cd4e759a35810d6d43b0ea770d4dcd43",
+      "payload": {
+        "captured_at": "2026-12-21T00:42:00+07:00",
+        "id": "EV-0004",
+        "metadata": {
+          "markers": [
+            "v2.4.0",
+            "Rust 238",
+            "Go 21",
+            "harness 573",
+            "OUT-OF-CLAIM 32 KiB",
+            "fallback 2/3"
+          ]
+        },
+        "sha256": "ba6d88dc6c1bcdf0db2feb12ed101438cebd575a0b95b7a30ed2465187c177a9",
+        "size_bytes": 201595,
+        "source": "zyel Termux screenshot 2026-12-21 00:18 WIB",
+        "type": "phone_verification"
+      },
+      "prev_hash": "e52ed9e8323ce538a6f296e0e1ec34442eee0836c9a49b1cef184427601ac2d8",
+      "seq": 5
+    },
+    {
+      "at": "2026-12-21T00:42:00+07:00",
+      "event": "evidence_captured",
+      "hash": "7e3d04ab27ae8a58524c4c634a3fda7103a5d5a8958ac4d22534b42c80d2b8ee",
+      "payload": {
+        "captured_at": "2026-12-21T00:42:00+07:00",
+        "id": "EV-0005",
+        "metadata": {
+          "high": 0,
+          "medium": 2,
+          "verdict": "PASS WITH WARNINGS"
+        },
+        "sha256": "390efefcd2a6172303c89cc045b1d1509c4c4f9dc72d2cf491e5b5ddaa4e349f",
+        "size_bytes": 11577,
+        "source": "external auditor report (Grass v2.4.0)",
+        "type": "audit_report"
+      },
+      "prev_hash": "08f8a9243059130da27881fea9dac5c2cd4e759a35810d6d43b0ea770d4dcd43",
+      "seq": 6
+    },
+    {
+      "at": "2026-12-22T13:15:00+07:00",
+      "event": "verdict_recorded",
+      "hash": "a7a3ec0756f288043eb22fbd3a58012e9c383f71bbb5d9c0b710f82c94c9b3bb",
+      "payload": {
+        "arbiter_model": "nvidia/Nemotron-3.5-Super-VL",
+        "confidence": 0.8,
+        "outcome": "ACCEPTED"
+      },
+      "prev_hash": "7e3d04ab27ae8a58524c4c634a3fda7103a5d5a8958ac4d22534b42c80d2b8ee",
+      "seq": 7
+    },
+    {
+      "at": "2026-12-22T06:23:35.005991+00:00",
+      "event": "verification_run",
+      "hash": "733f76bfc46204440bdf6686d5c34a028298519f73942126152a23582b89e554",
+      "payload": {
+        "all_passed": true,
+        "passed": 11,
+        "report_hash": "135bf5d2dca035d2c80d3205c2dcf20f7789857719a5bf38f1fa25e07d6c9d36",
+        "total": 11
+      },
+      "prev_hash": "a7a3ec0756f288043eb22fbd3a58012e9c383f71bbb5d9c0b710f82c94c9b3bb",
+      "seq": 8
+    },
+    {
+      "at": "2026-12-22T06:23:35.019024+00:00",
+      "event": "verification_run",
+      "hash": "0144696588293f32f8269c25dbdd6c31d3b78bb52bfd89f89a2d1d0a94df927a",
+      "payload": {
+        "all_passed": true,
+        "passed": 11,
+        "report_hash": "135bf5d2dca035d2c80d3205c2dcf20f7789857719a5bf38f1fa25e07d6c9d36",
+        "total": 11
+      },
+      "prev_hash": "733f76bfc46204440bdf6686d5c34a028298519f73942126152a23582b89e554",
+      "seq": 9
+    },
+    {
+      "at": "2026-12-24T19:10:15.756884+00:00",
+      "event": "verification_run",
+      "hash": "ae167549bad72cf72d5dc9ca6e1a7c02d2651fab90c7e74654c7e1a2ec66b35e",
+      "payload": {
+        "all_passed": true,
+        "passed": 11,
+        "report_hash": "135bf5d2dca035d2c80d3205c2dcf20f7789857719a5bf38f1fa25e07d6c9d36",
+        "total": 11
+      },
+      "prev_hash": "0144696588293f32f8269c25dbdd6c31d3b78bb52bfd89f89a2d1d0a94df927a",
+      "seq": 10
+    },
+    {
+      "at": "2026-12-24T19:10:15.756884+00:00",
+      "event": "verdict_recorded",
+      "hash": "21231ba1e7d04a9d53dad5cff792895cd7d83c199b179d754c21d37aefdfe1df",
+      "payload": {
+        "arbiter_consulted": true,
+        "confidence": 1.0,
+        "outcome": "NEEDS EVIDENCE",
+        "reproducibility_hash": "a4c5d6f7a2b364ee4f08d8217834202228f36704dde6615d68f4eae1d6b05c63"
+      },
+      "prev_hash": "ae167549bad72cf72d5dc9ca6e1a7c02d2651fab90c7e74654c7e1a2ec66b35e",
+      "seq": 11
+    },
+    {
+      "at": "2026-12-24T19:10:54.106039+00:00",
+      "event": "verification_run",
+      "hash": "898c64393ad66a30a96a2917493bb2b336940d39233dfabc52cdd5d510ac1acd",
+      "payload": {
+        "all_passed": true,
+        "passed": 11,
+        "report_hash": "135bf5d2dca035d2c80d3205c2dcf20f7789857719a5bf38f1fa25e07d6c9d36",
+        "total": 11
+      },
+      "prev_hash": "21231ba1e7d04a9d53dad5cff792895cd7d83c199b179d754c21d37aefdfe1df",
+      "seq": 12
+    },
+    {
+      "at": "2026-12-24T19:10:54.106039+00:00",
+      "event": "verdict_recorded",
+      "hash": "eb01316aa6f514cf909a06cb39b773ace1b21256a018a786feb0ce0b492d5615",
+      "payload": {
+        "arbiter_consulted": true,
+        "confidence": 0.72,
+        "outcome": "NEEDS EVIDENCE",
+        "reproducibility_hash": "ee90ef09d5505a0e3949ab56f61cabc7cd0a16c3860afb37967519da752f454a"
+      },
+      "prev_hash": "898c64393ad66a30a96a2917493bb2b336940d39233dfabc52cdd5d510ac1acd",
+      "seq": 13
+    },
+    {
+      "at": "2026-12-24T19:11:17.473624+00:00",
+      "event": "verification_run",
+      "hash": "b318f760472e2afb7d93079cf2195f9d31aa7b153776550e2ef66d2182b03ba1",
+      "payload": {
+        "all_passed": true,
+        "passed": 11,
+        "report_hash": "135bf5d2dca035d2c80d3205c2dcf20f7789857719a5bf38f1fa25e07d6c9d36",
+        "total": 11
+      },
+      "prev_hash": "eb01316aa6f514cf909a06cb39b773ace1b21256a018a786feb0ce0b492d5615",
+      "seq": 14
+    },
+    {
+      "at": "2026-12-24T19:11:17.473624+00:00",
+      "event": "verdict_recorded",
+      "hash": "39776526b18fc30eb71d6216f16c70803d4d2e27f28e7fd3cccdba97fef2b153",
+      "payload": {
+        "arbiter_consulted": true,
+        "confidence": 0.93,
+        "outcome": "ACCEPTED",
+        "reproducibility_hash": "aae07aeaa61c500b5c5af09ed812ff826e2c13881a4c4bf8d5c57e868a3bdb65"
+      },
+      "prev_hash": "b318f760472e2afb7d93079cf2195f9d31aa7b153776550e2ef66d2182b03ba1",
+      "seq": 15
+    },
+    {
+      "at": "2026-12-24T20:19:43.913592+00:00",
+      "event": "visual_inspection",
+      "hash": "113781ed49d49177a4d53e2b1528c3176fa2e4329dfcff58021874d23ac04a37",
+      "payload": {
+        "all_markers_match": true,
+        "evidence_id": "EV-0004",
+        "model": "nvidia/Nemotron-3.5-Super-VL",
+        "schema_errors": []
+      },
+      "prev_hash": "39776526b18fc30eb71d6216f16c70803d4d2e27f28e7fd3cccdba97fef2b153",
+      "seq": 16
+    }
+  ]
+}
