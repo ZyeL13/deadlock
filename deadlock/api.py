@@ -25,8 +25,24 @@ from .store import DEFAULT_ROOT, CaseStore
 
 
 class DeadlockClient:
-    def __init__(self, root: Path | str = DEFAULT_ROOT):
+    """One client per actor. Identity is asserted, not authenticated
+    (no signatures yet), but role authorization is enforced: only the
+    contract executor submits evidence and claims, only the challenger
+    objects. A client without an actor is read/verdict only."""
+
+    def __init__(self, root: Path | str = DEFAULT_ROOT,
+                 actor: str | None = None):
         self.store = CaseStore(root)
+        self.actor = actor
+
+    def _require_role(self, case_id: str, role: str) -> None:
+        contract = self.store.load_contract(case_id)
+        expected = contract.executor if role == "executor" \
+            else contract.challenger
+        if self.actor != expected:
+            raise PermissionError(
+                f"actor {self.actor!r} is not the contract {role} "
+                f"({expected!r}) for {case_id}")
 
     def create_contract(self, case_id: str, title: str, scope: str,
                         executor: str, challenger: str,
@@ -48,20 +64,29 @@ class DeadlockClient:
     def submit_evidence(self, case_id: str, type: str, data: bytes,
                         source: str,
                         metadata: dict | None = None) -> dict:
+        self._require_role(case_id, "executor")
         record = self.store.add_evidence(case_id, type, data, source,
                                          metadata)
         return record.to_dict()
 
-    def raise_dispute(self, case_id: str, claims: list[str],
-                      objections: list[dict] | None = None) -> dict:
-        """objections: [{"statement": "...", "evidence_refs": ["EV-0001"]}]
-        Refs must name evidence already captured in the vault."""
-        dispute = protocol.open_dispute(self.store, case_id, claims)
-        challenger = self.store.load_contract(case_id).challenger
-        for objection in objections or []:
-            protocol.raise_objection(
-                self.store, case_id, challenger, objection["statement"],
-                list(objection["evidence_refs"]))
+    def raise_dispute(self, case_id: str, claims: list[str]) -> dict:
+        """Executor opens the dispute with its claims. The challenger
+        objects separately via object(), under its own identity."""
+        self._require_role(case_id, "executor")
+        protocol.open_dispute(self.store, case_id, claims)
+        return self.store.load_json(case_id, "dispute.json")
+
+    def object(self, case_id: str, statement: str,
+               evidence_refs: list[str]) -> dict:
+        """Challenger-only objection, attributed to this actor."""
+        self._require_role(case_id, "challenger")
+        objection = protocol.raise_objection(
+            self.store, case_id, self.actor, statement,
+            list(evidence_refs))
+        return objection.to_dict()
+
+    def advance_round(self, case_id: str) -> dict:
+        protocol.advance_round(self.store, case_id)
         return self.store.load_json(case_id, "dispute.json")
 
     def request_verdict(self, case_id: str, arbiter=None) -> dict:
