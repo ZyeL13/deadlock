@@ -1,0 +1,38 @@
+{
+  "model": "nvidia/Nemotron-3.5-Super-VL",
+  "usage": {
+    "completion_tokens": 9587,
+    "prompt_tokens": 1321,
+    "total_tokens": 10908,
+    "completion_tokens_details": {
+      "accepted_prediction_tokens": null,
+      "audio_tokens": null,
+      "reasoning_tokens": 9371,
+      "rejected_prediction_tokens": null
+    },
+    "prompt_tokens_details": {
+      "audio_tokens": null,
+      "cached_tokens": 0,
+      "created_cache_tokens": 0,
+      "multimodal_tokens": {
+        "image": 1175
+      }
+    }
+  },
+  "latency_s": 23.2,
+  "extraction": {
+    "app_name_and_version": "Grass v2.4.0",
+    "platform": "Termux ARM64",
+    "rust_tests_passed": 238,
+    "go_tests_passed": 21,
+    "harness_passed": 573,
+    "harness_leak_fail": 0,
+    "out_of_claim_ulimit": "ulimit <= 32",
+    "fallback_ratio": "2/3",
+    "overall_result_line": "RESULT: ALL CHECKS PASSED",
+    "visible_failures": [
+      "leak enforcement fail: rss (cap 63684 KB, RSS growth allowance 8192 KB)",
+      "OUT-OF-CLAIM: ulimit <= 32: trivial program cannot start on this platform (exit -1, stdio \"\", stderr \"\"), fallback assertion not run at this size - below the platform startup floor, outside the claim"
+    ]
+  }
+}
