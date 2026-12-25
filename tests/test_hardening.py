@@ -67,15 +67,34 @@ def test_visual_cross_check_covers_all_fields():
         "overall_result_line": "RESULT: ALL CHECKS PASSED",
         "visible_failures": ["OUT-OF-CLAIM: ulimit <= 32"],
     }
+    # No disposition on record: the flagged line must NOT pass.
     checks = visual.cross_check(extraction, {})
     fields = {c["field"] for c in checks}
     assert fields == set(visual.EXTRACTION_FIELDS), fields
+    vf = [c for c in checks if c["field"] == "visible_failures"][0]
+    assert not vf["match"] and vf["undispositioned"]
+    # Explicit disposition with reason + ref passes.
+    meta = {"failure_dispositions": [{
+        "match": "out-of-claim", "status": "out_of_scope",
+        "reason": "below platform floor", "ref": "EV-0003"}]}
+    checks = visual.cross_check(extraction, meta)
     assert all(c["match"] for c in checks)
-    extraction["visible_failures"] = ["SEGFAULT in parser"]
-    checks = visual.cross_check(extraction, {})
+    # Unresolved disposition never passes.
+    meta["failure_dispositions"][0]["status"] = "unresolved"
+    checks = visual.cross_check(extraction, meta)
     vf = [c for c in checks if c["field"] == "visible_failures"][0]
     assert not vf["match"]
 
+
+def test_checkpoint_binds_artifacts_and_chain():
+    with tempfile.TemporaryDirectory() as tmp:
+        store = setup_case(tmp)
+        store.save_json("TEST-H", "verdict.json", {"outcome": "ACCEPTED"})
+        published = store.checkpoint("TEST-H")["root_hash"]
+        assert store.verify_checkpoint("TEST-H", published)
+        # Editing verdict.json alone breaks the root.
+        store.save_json("TEST-H", "verdict.json", {"outcome": "REJECTED"})
+        assert not store.verify_checkpoint("TEST-H", published)
 
 if __name__ == "__main__":
     tests = [(n, f) for n, f in sorted(globals().items())
@@ -90,3 +109,4 @@ if __name__ == "__main__":
             print(f"FAIL {name}: {e}")
     print(f"\n{len(tests) - failed}/{len(tests)} tests passed")
     raise SystemExit(1 if failed else 0)
+
