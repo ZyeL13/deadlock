@@ -1,0 +1,66 @@
+[
+  {
+    "captured_at": "2026-12-21T00:10:00+07:00",
+    "id": "EV-0001",
+    "metadata": {
+      "commit": "8c4f31e4f6cccd49791a2e3d0679ad8040b74274"
+    },
+    "sha256": "a3da6174c72607543fd7b25eb591f05fe30c0d75e6a3263664ab0b5913111525",
+    "size_bytes": 3500,
+    "source": "git show --stat 8c4f31e",
+    "type": "code_diff"
+  },
+  {
+    "captured_at": "2026-12-21T00:10:00+07:00",
+    "id": "EV-0002",
+    "metadata": {
+      "fresh_run": false
+    },
+    "sha256": "929ee75766d34bd7c9b0cde2acfa91826d78530b21e8d7a2284b113b3b1e027f",
+    "size_bytes": 178,
+    "source": "BUILD-REPORT.md \u00a750 (recorded)",
+    "type": "test_report"
+  },
+  {
+    "captured_at": "2026-12-21T00:10:00+07:00",
+    "id": "EV-0003",
+    "metadata": {
+      "section": 50
+    },
+    "sha256": "f8eeadd7c6c3be7c4ac88b2a0c09411c71d4332e3ea2442444efd77dbc403c4b",
+    "size_bytes": 42495,
+    "source": "BUILD-REPORT.md \u00a750",
+    "type": "audit_report"
+  },
+  {
+    "captured_at": "2026-12-21T00:42:00+07:00",
+    "id": "EV-0004",
+    "metadata": {
+      "markers": [
+        "v2.4.0",
+        "Rust 238",
+        "Go 21",
+        "harness 573",
+        "OUT-OF-CLAIM 32 KiB",
+        "fallback 2/3"
+      ]
+    },
+    "sha256": "ba6d88dc6c1bcdf0db2feb12ed101438cebd575a0b95b7a30ed2465187c177a9",
+    "size_bytes": 201595,
+    "source": "zyel Termux screenshot 2026-12-21 00:18 WIB",
+    "type": "phone_verification"
+  },
+  {
+    "captured_at": "2026-12-21T00:42:00+07:00",
+    "id": "EV-0005",
+    "metadata": {
+      "high": 0,
+      "medium": 2,
+      "verdict": "PASS WITH WARNINGS"
+    },
+    "sha256": "390efefcd2a6172303c89cc045b1d1509c4c4f9dc72d2cf491e5b5ddaa4e349f",
+    "size_bytes": 11577,
+    "source": "external auditor report (Grass v2.4.0)",
+    "type": "audit_report"
+  }
+]
