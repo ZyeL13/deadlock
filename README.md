@@ -87,6 +87,12 @@ through a full two-round dispute. The adversarial benchmark
 tampered artifacts, inconsistent reports, irrelevant evidence, and
 prompt injection in metadata.
 
+Reproducible verification: `deadlock/runner.py` re-executes a
+declared test command and compares fresh counts with the claimed
+report, so a fabricated consistent report does not survive. Actor
+identity can be bound to a registered secret; concurrent writers
+serialize on a per-case file lock.
+
 ## Findings from building it
 
 - Nemotron reasoning tokens count against `max_tokens`. A 6000 cap
@@ -105,10 +111,10 @@ prompt injection in metadata.
 
 ## Run it
 
-Python 3 standard library only. No dependencies. 42 tests.
+Python 3 standard library only. No dependencies. 46 tests.
 
 ```bash
-for t in spike stage1 stage2 stage3 stage4 hardening api; do python3 tests/test_$t.py; done
+for t in spike stage1 stage2 stage3 stage4 hardening api perfection; do python3 tests/test_$t.py; done
 python3 -m deadlock.cli list
 python3 -m deadlock.cli verify DLOCK-GRASS-240
 ```
