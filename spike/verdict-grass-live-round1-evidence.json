@@ -1,0 +1,31 @@
+{
+  "model": "nvidia/Nemotron-3.5-Super-VL",
+  "usage": {
+    "completion_tokens": 2515,
+    "prompt_tokens": 1468,
+    "total_tokens": 3983,
+    "completion_tokens_details": {
+      "accepted_prediction_tokens": null,
+      "audio_tokens": null,
+      "reasoning_tokens": 2289,
+      "rejected_prediction_tokens": null
+    },
+    "prompt_tokens_details": {
+      "audio_tokens": null,
+      "cached_tokens": 0,
+      "created_cache_tokens": 0,
+      "multimodal_tokens": null
+    }
+  },
+  "arbiter": {
+    "outcome": "NEEDS EVIDENCE",
+    "confidence": 0.95,
+    "uncertainty": "AC-3 phone_verification evidence is absent from the captured evidence set; the challenger's MEDIUM audit findings objection is noted but does not override the missing phone gate proof.",
+    "reasoning": [
+      "Deterministic checks confirm AC-1 (code_diff), AC-2 (test_report), and AC-4 (audit_report) artifacts are present and integrity-verified.",
+      "Deterministic check for AC-3 explicitly failed: required evidence type 'phone_verification' is missing for the Android/Termux phone gate.",
+      "The challenger objection regarding two MEDIUM file findings (write_file special-file replacement and FIFO blocking) is acknowledged, but the case is blocked first by the absent AC-3 evidence.",
+      "Per DEADLOCK rules, insufficient mandatory evidence requires NEEDS EVIDENCE; the contract cannot be ACCEPTED until AC-3 is satisfied."
+    ]
+  }
+}
