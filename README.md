@@ -43,7 +43,7 @@ proof was missing, and the audit carried two unfixed MEDIUM findings.
    re-hashing. The index is never trusted alone. Tampered bytes are
    detected and refused.
 3. **Deterministic Verification** (`deadlock/protocol.py`): required
-   evidence present, integrity intact, test reports actually passing.
+   evidence present, integrity intact, test reports internally consistent (not re-executed; see THREAT_MODEL.md).
    Same case state produces the same report hash. This layer is
    reproducible; the arbiter is not claimed to be.
 4. **Dispute Protocol**: objections must reference evidence that
@@ -105,7 +105,7 @@ prompt injection in metadata.
 
 ## Run it
 
-Python 3 standard library only. No dependencies. 40 tests.
+Python 3 standard library only. No dependencies. 42 tests.
 
 ```bash
 for t in spike stage1 stage2 stage3 stage4 hardening api; do python3 tests/test_$t.py; done
@@ -129,7 +129,7 @@ of test reports, not re-execution; tamper-evident history, with the
 flagship case checkpoint root published here so a whole-history
 rewrite is detectable:
 
-`DLOCK-GRASS-240` root: `15b8418b4cf13215c1fac5e9b87ef8955ccb54bdf208452fac61d93f88813064`
+`DLOCK-GRASS-240` root: `66ea15090021add13b0fd60fed044efb6f11205295ecac9a35ba0bbb74cbcb0d`
 
 ## Honest limitations
 
