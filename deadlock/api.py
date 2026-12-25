@@ -17,6 +17,9 @@ deterministic-gated arbitration as the flagship case.
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
+import json
 from pathlib import Path
 
 from . import arbiter_service, protocol
@@ -25,20 +28,48 @@ from .store import DEFAULT_ROOT, CaseStore
 
 
 class DeadlockClient:
-    """One client per actor. Identity is asserted, not authenticated
-    (no signatures yet), but role authorization is enforced: only the
+    """One client per actor. Role authorization is enforced: only the
     contract executor submits evidence and claims, only the challenger
-    objects. A client without an actor is read/verdict only."""
+    objects. Registered actors must also present their secret. A
+    client without an actor is read/verdict only."""
 
     def __init__(self, root: Path | str = DEFAULT_ROOT,
-                 actor: str | None = None):
+                 actor: str | None = None, secret: str | None = None):
         self.store = CaseStore(root)
         self.actor = actor
+        self.secret = secret
+
+    def register_actor(self, actor: str, secret: str) -> None:
+        """Bind an actor identity to a secret (stored hashed). Once
+        registered, role actions require the matching secret: identity
+        stops being merely asserted. HMAC-grade shared secret, not
+        public-key signatures; see THREAT_MODEL.md."""
+        registry_path = self.store.root / "actors.json"
+        registry = json.loads(registry_path.read_text()) \
+            if registry_path.exists() else {}
+        if actor in registry:
+            raise FileExistsError(f"actor {actor} already registered")
+        registry[actor] = hashlib.sha256(secret.encode()).hexdigest()
+        registry_path.write_text(json.dumps(registry, indent=2) + "\n")
+
+    def _verify_identity(self) -> None:
+        registry_path = self.store.root / "actors.json"
+        if not registry_path.exists() or self.actor is None:
+            return
+        registry = json.loads(registry_path.read_text())
+        expected = registry.get(self.actor)
+        if expected is None:
+            return
+        actual = hashlib.sha256((self.secret or "").encode()).hexdigest()
+        if not hmac.compare_digest(actual, expected):
+            raise PermissionError(
+                f"identity verification failed for actor {self.actor!r}")
 
     def _require_role(self, case_id: str, role: str) -> None:
         contract = self.store.load_contract(case_id)
         expected = contract.executor if role == "executor" \
             else contract.challenger
+        self._verify_identity()
         if self.actor != expected:
             raise PermissionError(
                 f"actor {self.actor!r} is not the contract {role} "
