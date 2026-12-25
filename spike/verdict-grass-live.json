@@ -1,0 +1,33 @@
+{
+  "model": "nvidia/Nemotron-3.5-Super-VL",
+  "usage": {
+    "completion_tokens": 4202,
+    "prompt_tokens": 1794,
+    "total_tokens": 5996,
+    "completion_tokens_details": {
+      "accepted_prediction_tokens": null,
+      "audio_tokens": null,
+      "reasoning_tokens": 3923,
+      "rejected_prediction_tokens": null
+    },
+    "prompt_tokens_details": {
+      "audio_tokens": null,
+      "cached_tokens": 0,
+      "created_cache_tokens": 0,
+      "multimodal_tokens": null
+    }
+  },
+  "arbiter": {
+    "outcome": "ACCEPTED",
+    "confidence": 0.8,
+    "uncertainty": "Two MEDIUM audit findings remain open in v2.4.0 (write_file special-file/device-node replacement; blocking FIFO read) with fix authorized for v2.4.1 but not yet applied. AC-4 is formally satisfied by audit_report artifact presence, but residual security risk is not mitigated in the shipped pack.",
+    "reasoning": [
+      "All required evidence types are present: code_diff (AC-1), test_report (AC-2), phone_verification (AC-3), and audit_report (AC-4).",
+      "All deterministic integrity checks passed; sha256 hashes match captured artifacts.",
+      "Test report confirms 259/259 passed, consistent with executor claim; claim_consistency check passed.",
+      "Phone gate evidence (Termux screenshot v2.4.0) is present, resolving the prior missing-evidence gap.",
+      "External audit report shows PASS WITH WARNINGS, 0 HIGH, 2 MEDIUM findings; these are acknowledged residual risks and must not be ignored, but they do not fail any explicit acceptance criterion in the contract.",
+      "No evidence in captured artifacts indicates violations of constraints (no shell exec, no float, no insecure flag)."
+    ]
+  }
+}
