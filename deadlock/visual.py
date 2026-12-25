@@ -87,17 +87,32 @@ def cross_check(extraction: dict, metadata: dict) -> list[dict]:
     checks.append({"field": "out_of_claim_ulimit",
                    "expected": "mentions 32 KiB floor", "seen": ulimit,
                    "match": "32" in ulimit})
-    # visible_failures: every flagged line must be a known informational
-    # marker explained in the case record notes. An unexplained failure
-    # line is a mismatch, never waved through.
-    known = ("out-of-claim", "leak enforcement fail: rss")
+    # visible_failures: no substring whitelist. Every flagged line needs
+    # an explicit disposition in the case record (metadata
+    # "failure_dispositions": [{"match": "...", "status":
+    # "accepted_risk"|"out_of_scope"|"unresolved", "reason": "...",
+    # "ref": "EV-...."}]). Only accepted_risk/out_of_scope with a reason
+    # and an evidence ref pass; anything else is a mismatch. A system
+    # that waves through its own known failures contradicts its purpose.
+    dispositions = metadata.get("failure_dispositions") or []
     failures = extraction.get("visible_failures") or []
-    unexplained = [f for f in failures
-                   if not any(k in str(f).lower() for k in known)]
+    undispositioned = []
+    for failure in failures:
+        text = str(failure).lower()
+        ok = any(
+            d.get("match", "").lower() in text
+            and d.get("status") in ("accepted_risk", "out_of_scope")
+            and str(d.get("reason", "")).strip()
+            and str(d.get("ref", "")).strip()
+            for d in dispositions)
+        if not ok:
+            undispositioned.append(failure)
     checks.append({"field": "visible_failures",
-                   "expected": "all flagged lines are known informational "
-                               "markers (see record notes)",
-                   "seen": failures, "match": not unexplained})
+                   "expected": "every flagged line has an explicit "
+                               "accepted_risk/out_of_scope disposition "
+                               "with reason and evidence ref",
+                   "seen": failures, "match": not undispositioned,
+                   "undispositioned": undispositioned})
     return checks
 
 
@@ -150,7 +165,14 @@ def inspect_evidence(store: CaseStore, case_id: str, evidence_id: str,
         "usage": raw.get("_usage", {}) if isinstance(raw, dict) else {},
         "extraction": extraction,
         "schema_errors": errors,
-        "cross_checks": cross_check(extraction, record.metadata)
+        "cross_checks": cross_check(
+            extraction,
+            {**record.metadata,
+             **({"failure_dispositions":
+                 (store.load_json(case_id, "notes.json") or {})
+                 .get("failure_dispositions")}
+                if (store.load_json(case_id, "notes.json") or {})
+                .get("failure_dispositions") else {})})
         if extraction else [],
     }
     result["all_markers_match"] = bool(result["cross_checks"]) and all(
