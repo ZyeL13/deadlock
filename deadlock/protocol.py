@@ -45,8 +45,20 @@ class PersistentVault:
         data = self.blob(evidence_id)
         if record is None or data is None:
             return False
-        return (sha256_hex(data) == record.sha256
-                and len(data) == record.size_bytes)
+        if not (sha256_hex(data) == record.sha256
+                and len(data) == record.size_bytes):
+            return False
+        # Index record must match its evidence_captured audit payload:
+        # relabeling type/source/metadata in the index fails integrity.
+        for entry in self.store.load_audit(self.case_id).entries:
+            if entry.get("event") == "evidence_captured" \
+                    and entry.get("payload", {}).get("id") == evidence_id:
+                payload = entry["payload"]
+                return (payload.get("type") == record.type
+                        and payload.get("source") == record.source
+                        and payload.get("sha256") == record.sha256
+                        and payload.get("metadata", {}) == record.metadata)
+        return False  # no capture entry: not trustworthy evidence
 
 
 def verification_report(store: CaseStore, case_id: str,
@@ -63,7 +75,7 @@ def verification_report(store: CaseStore, case_id: str,
         "checks": [c.to_dict() for c in checks],
         "passed": sum(c.passed for c in checks),
         "total": len(checks),
-        "all_passed": all(c.passed for c in checks),
+        "all_passed": bool(checks) and all(c.passed for c in checks),
     }
     canonical = json.dumps(body, sort_keys=True, separators=(",", ":"))
     body["report_hash"] = hashlib.sha256(canonical.encode()).hexdigest()
