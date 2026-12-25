@@ -1,0 +1,42 @@
+commit 8c4f31e4f6cccd49791a2e3d0679ad8040b74274
+Author: ZyeL13 <aryandopurnama@gmail.com>
+Date:   Sun Dec 20 16:36:31 2026 +0000
+
+    Grass v2.4.0 — usable pack (args/env/file/sleep/strings/headers)
+    
+    Fail-at-base: 6 new tests (usable_args_env_and_string_builtins, usable_file_roundtrip_errors_and_caps, usable_sleep_and_to_int, usable_type_errors_name_the_fix, usable_rc_loop_does_not_leak, http_headers_brief_example_and_parser_residuals) all failed at 6d8a5ad (0 passed / 6 failed: builtins undefined), pass fixed. Brief example runs against loopback mock (env key -> Authorization header -> atomic state write -> args).
+    
+    API: args() fresh array; env(name) or ""; read_file JSON ok/content|error 4MiB cap UTF-8; write_file JSON ok|error 16MiB atomic temp+fsync+rename, perms preserved/new 0600, no sandbox stated; sleep_ms clamp 0..60000; concat/contains/starts_with/trim/to_int (JSON ok/value|error); http_get_h/http_post_json_h headers map (<=64, 16KiB, token names, no CR/LF/control, reserved refused, values never echoed, Authorization stripped cross-origin). No shell exec/float/insecure flag. String results interned bounded by distinct strings; containers exact RC.
+    
+    Residual v2.3.2 parser LOWs closed: raw-length header counting + NUL rejection, CL pre-multiply bound (2^64+4 + wrap-dup rejected), malformed field shape rejected, TE params accepted, chunk accumulation capped. Phone v2.3.2 GREEN recorded. -fanalyzer claim corrected (json 4 / http 9 / sys 0 warnings, gcc -fanalyzer -c; -Wall -Wextra zero all runtimes).
+    
+    Counts: 259 tests (238 Rust + 21 Go), harness 573/573 VA (test.sh green quiet) + forced RSS, leak-allowed 0. clippy -D warnings/vet/gofmt/fmt clean. Phone v2.4.0 NOT VERIFIED (expect banner v2.4.0, Rust 238, Go 21, harness 573/573 rss, OUT-OF-CLAIM 32KiB, asserted 2/3). BUILD-REPORT §50.
+
+ BUILD-REPORT.md                               |  78 +++++
+ OWNERSHIP-FOUNDATION.md                       |  15 +
+ README.md                                     | 147 +++++---
+ ROADMAP.md                                    |  20 +-
+ TERMUX.md                                     |  15 +-
+ cmd/grass/main.go                             |   2 +-
+ cmd/grass/main_test.go                        |   8 +-
+ compiler/Cargo.lock                           |   2 +-
+ compiler/Cargo.toml                           |   2 +-
+ compiler/src/ast.rs                           | 135 +++++++-
+ compiler/src/codegen.rs                       | 145 +++++++-
+ compiler/src/http_runtime.c                   | 248 ++++++++++++--
+ compiler/src/ir.rs                            |  12 +-
+ compiler/src/lexer.rs                         |  33 ++
+ compiler/src/main.rs                          | 325 +++++++++++++++++-
+ compiler/src/rc.rs                            |  83 ++++-
+ compiler/src/sys_runtime.c                    | 464 ++++++++++++++++++++++++++
+ compiler/src/types.rs                         |  95 +++++-
+ examples/usable.grass                         |  16 +
+ harness/README.md                             |  22 +-
+ harness/corpus/README.md                      |   9 +-
+ harness/corpus/usable_string_containers.grass |  12 +
+ harness/corpus/usable_string_loop.grass       |  12 +
+ harness/corpus/usable_strings.grass           |   9 +
+ harness/corpus/usable_to_int.grass            |   8 +
+ harness/enumerate.py                          |   2 +-
+ harness/oracle.py                             |  52 +++
+ 27 files changed, 1849 insertions(+), 122 deletions(-)
