@@ -1,0 +1,45 @@
+{
+  "challenger": "Grass auditor agent",
+  "constraints": [
+    "No shell exec",
+    "No float",
+    "No insecure flag",
+    "Phone gate is part of done (v2.3.1 precedent)"
+  ],
+  "content_hash": "d69105b70f599f6db1769dd1c7d59a3b2bd703d78697d62c9b7546aba4159fc3",
+  "criteria": [
+    {
+      "description": "Usable pack implemented; change visible in commit diff",
+      "id": "AC-1",
+      "required_evidence": [
+        "code_diff"
+      ]
+    },
+    {
+      "description": "Test suite green with recorded counts",
+      "id": "AC-2",
+      "required_evidence": [
+        "test_report"
+      ]
+    },
+    {
+      "description": "Verified on target platform (Android/Termux phone gate)",
+      "id": "AC-3",
+      "required_evidence": [
+        "phone_verification"
+      ]
+    },
+    {
+      "description": "Residual audit findings dispositioned in build report",
+      "id": "AC-4",
+      "required_evidence": [
+        "audit_report"
+      ]
+    }
+  ],
+  "executor": "Grass builder agent",
+  "id": "DLOCK-GRASS-240",
+  "scope": "args/env/file/sleep/strings/headers usable pack on base 6d8a5ad, residual v2.3.2 parser LOWs closed, verified on the target platform (Android/Termux).",
+  "title": "Grass v2.4.0 usable pack shipped and verified",
+  "version": 1
+}
