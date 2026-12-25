@@ -49,8 +49,11 @@ def chat_completion(body: dict) -> dict:
                                      delete=False) as f:
         json.dump(body, f)
         body_path = f.name
-    out = subprocess.run([sys.executable, str(HELPER), "chat", body_path],
-                         capture_output=True, text=True, timeout=300)
+    try:
+        out = subprocess.run([sys.executable, str(HELPER), "chat", body_path],
+                             capture_output=True, text=True, timeout=300)
+    finally:
+        os.unlink(body_path)
     if out.returncode != 0:
         raise RuntimeError(
             f"Token Factory call failed: {(out.stderr or out.stdout)[:500]}")
