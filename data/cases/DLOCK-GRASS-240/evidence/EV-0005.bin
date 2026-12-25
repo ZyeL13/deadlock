@@ -1,0 +1,61 @@
+# GRASS v2.4.0 — Independent Audit (usable pack)
+
+- **Target:** `81cf7a54ddef7f31138c888f74ab24d5d645ac43` (v2.4.0 `78fa0aa` usable pack args/env/file/sleep/strings/headers, on docs-only README rewrite `370a94e`/`6d8a5ad`)
+- **Base:** `36a30d0` (v2.3.2, PASS WITH WARNINGS, phone GREEN scoped)
+- **Date:** 2026-12-21 WIB. Trigger: builder message + phone screenshot 2026-12-21 00:10 WIB.
+- **Reviewer:** independent, read-only. No files in the audited clone modified; scratch copies only, loopback + scratch file probes. HEAD verified `81cf7a5` before and after (remote re-checked at delivery).
+- **Execution note:** all four phases first stopped on execution-risk notices; user approved ("Lanjut" 2026-12-21 00:14 WIB), phases re-dispatched, file phase remainder completed under the same permission.
+- **⚠️ Incident:** a file-phase probe `write_file("/dev/full", marker)` did not fail — this VM runs as root with writable `/dev`, so mkstemp+rename **replaced the `/dev/full` device node with a regular file**. The regular file was removed; `mknod` restoration failed (no CAP_MKNOD), so `/dev/full` is missing in the reviewer VM until restart. Environment breakage, and simultaneously a confirmed product behavior (F-file-1).
+- **Tooling honesty:** CodeQL CLI not installed (since 2026-12-09), no CodeQL/Semgrep scan claimed; `cargo audit` not run.
+
+## Verdict: PASS WITH WARNINGS
+
+**Phone gate: GREEN (genuine, scoped).** Screenshot transcribed: 27 files +2381/−827 matching the diff, banner `Grass v2.4.0 | Termux ARM64`, Rust **238/0/0** (135.92s), `OUT-OF-CLAIM: ulimit -s 32…` visible, asserted **2/3**, Go **21**, harness RSS **573/573** (60/462/39/12, 139.0s), All tests passed. Linux cross-check exact (238/21/573, asserted 3/3).
+
+The usable pack works as claimed: env→Authorization→atomic state→args verified end-to-end on loopback (key never printed, state.json 0600), redirect credential stripping correct across the full matrix, atomicity 0 torn in 30 kills, concurrency clean, suite/harness exact, falsification bites, and **all v2.3.2 NUL/CL/token residuals FIXED** under exact re-probe. No HIGH. One MEDIUM-contextual (special-file replacement), one MEDIUM liveness (FIFO read blocks forever), rest LOW.
+
+## Surface exact
+`env(name)->Str` ("" unset/empty/`=`-name, no set-env); `http_get_h(url, Map<Str>)->Json`, `http_post_json_h(url, body, Map<Str>)->Json` (≤64 headers, ≤16KiB total, name token ≤128, value ≤8192, no CR/LF/control, tab allowed, reserved Host/CL/TE/Connection/Content-Type/User-Agent/Accept refused, Authorization stripped cross-origin host-or-port); `read_file`/`write_file` JSON `{ok,content}|{ok}|{error}`, read cap 4MiB strict UTF-8 no NUL, write cap 16MiB, atomic mkstemp same-dir + fchmod existing `mode&0777`/new 0600 + fsync + rename + best-effort dir fsync; `args()` fresh interned array, no prog name; `sleep_ms` clamp 0..60000; `concat/contains/starts_with/trim/to_int`, results interned, no split.
+
+## Env + headers — held, 2 LOW + 1 INFO
+Env exact/missing/empty/`=`-value/name-tricks all documented; NUL name unreachable (JSON parse error); 120KB value exact (1MB UNPROVEN, OS limit); secret never echoed in any error path; Grass cannot set env (compile errors, no setenv in source, `/proc/self/environ` write fails); typing compile-time exact; 10k env loop RSS = trivial (intern dedup).
+Headers: exact wire order, insertion order preserved; CRLF name/value, colon/space/control/DEL/empty/non-ASCII name, name 129, value 8193, count 65, total >16384 all rejected pre-connect, **zero wire hits**, errors echo nothing; all 10 reserved override variants incl. trailing-space rejected; caps exact-accepted (64/128/8192/16384); tab/empty/padded/non-ASCII values verbatim; duplicate key last-wins single line.
+**Redirect credential matrix all correct:** same-origin kept; different-port, cross-host, cross host+port, reverse, scheme-relative all stripped (X-Custom kept); host-case-only kept; chain cross-then-back re-sent on return (per-hop origin compare); POST 302 cross-host → GET stripped, no body; downgrade refused, **plain server 0 hits total**; duplicate case-variant Authorization both stripped.
+
+- **LOW CONFIRMED:** non-UTF8 env value enters the string raw, prints raw, goes on the wire raw in a header (injection still blocked by CRLF/control checks; invariant/docs breakage).
+- **LOW CONFIRMED sharp edge:** only literal `Authorization` is stripped cross-origin — `Proxy-Authorization` and `X-Api-Key` are forwarded verbatim cross-host. README promises only Authorization and https-only bounds it, but X-Api-Key is a common pattern; a README warning is warranted.
+- INFO: case-variant duplicate Authorization both sent same-origin (server-dependent winner, both stripped cross-origin).
+
+## File — atomicity holds, special-file + FIFO findings
+Semantics matrix all rc=0 error values exact (missing/dir/empty/exact-unicode/nested/trailing-slash/dotdot no-sandbox); NUL/overlong/surrogate/truncated reads all `file is not valid UTF-8 text`; JSON state roundtrip byte-identical; errors never echo path/content/marker; failures leave old content + zero litter. New file 0600 umask-independent; existing modes preserved exactly 0644/0777/0600/0444/0755/0640; symlink read follows, write replaces the link (target untouched) but **inherits target mode** (0644 secret-exposure path); dangling symlink write replaces 0600; dir-symlink write replaces link; hardlink broken silently; NAME_MAX boundary exact 238 ok / 239–255 `File name too long`.
+Caps: read 4MiB exact ok, +1 clean error; write 16MiB exact ok 0600; 16MiB+1 via concat fatal exit 1 before write_file (write-cap error path UNPROVEN via other sources, LOW inconsistency).
+**Atomicity kill-9 ×30: 0 torn** (17 old / 13 new complete, mode preserved); leftover full-content temp 16/30 at target mode (LOW, inherent SIGKILL, accumulation). Concurrent ×4: 0 errors, one complete version, no litter. Retention: 100 kept small results VmSize +410,000KB exactly 100×4.1MB pinned buffers, RSS +464KB (LOW, undisclosed; RSS scales with touched content). 10k writes: RSS flat, fds 4→3 no leak, no litter, ~21ms/write fsync cost. xattr loss CONFIRMED, setuid stripped by `&0777` design, setgid UNPROVEN.
+
+- **F-file-1 MEDIUM (context-dependent, CONFIRMED):** rename replaces special files/device nodes when the directory is writable — `/dev/full` destroyed in this VM (see Incident); FIFO and dir-symlink replaced the same way. Trigger: `write_file("/dev/full", "x")` as root → regular file replaces device node. Sibling: any writable-dir special file. Control: unprivileged `/dev` mkstemp fails clean. No-sandbox is documented, which mitigates partially; a privileged Grass program is destructive where a plain write would error. Acceptance: refuse `write_file` on an existing non-regular target (or document privileged destruction loudly), regular-file matrix unchanged.
+- **MEDIUM CONFIRMED:** FIFO read blocks forever (timeouts at 3s and 2s, no output); no timeout/nonblock — liveness broken for automation scripts. Acceptance: special-file read errors or is deadline-bound; regular read exact.
+- LOWs: 239–255-char names unwritable (temp suffix); mode partial (special bits/xattr/hardlink/symlink-mode-inherit); temp litter on kill; 4MiB retention per kept result; write-cap unreachable via concat fatal.
+
+## Args/sleep/strings + residuals FIXED
+Args none/one/empty/unicode/flag-like/1000 exact, fresh array per call, aliasing truthful. Sleep 0/50/negative exact, 60001 still sleeping at 2s (clamp return UNPROVEN by design). Concat 16MiB boundary exact, exit-1 over; contains/starts_with empty/unicode bytewise correct, contains linear; trim ASCII set; to_int full matrix incl. i64 edges, never wraps; intern 10k distinct 53,932KB vs repeat control 11,524KB as documented.
+
+- **LOW CONFIRMED:** non-UTF8 argv raw passthrough — prints raw, `write_file` writes bytes `read_file` then rejects, `json_parse` clean exit 1; invalid JSON output possible via map key. Same ingress hole as env (`sys_runtime.c:265-276` no validation); README "external input cannot smuggle invalid bytes" is false for env/args.
+- **LOW CONFIRMED:** trim/to_int exclude `\v\f` vs README "(ASCII whitespace)".
+- **LOW/info CONFIRMED:** concat-in-loop quadratic unstated (500→0.61s, 1000→2.74s, 2000→11.84s); README "No hidden cost" omits it.
+
+**v2.3.2 residuals all FIXED exact re-probe:** 6MB NUL headers invalid + early close, single NUL header invalid, no-NUL cap intact, CL 2⁶⁴+4 invalid, CL 2⁶² too-large immediate, CL NUL invalid, space-before-colon invalid, NUL trailer/interim/status/TE invalid with clean siblings 200. TE `chunked; x=1` accepted legit; **`chunked; <garbage>`/`chunked; x` accepted — LOW OPEN**, params unvalidated (framing unambiguous, differential-parsing only).
+
+## Suite / docs / sweep — exact
+Quiet test.sh exit 0: Rust 238, asserted 3/3, Go 21, harness VA 573/573 (60/462/39/12); RSS direct 573/573. Falsification vs v2.1.1: **519 pass / 49 fail / 5 leak-fail** (40 compile-error incl. 4 usable corpus, 9 FAIL incl. F1 139-class, 5 leak OOM) — bites, no shrink. Gate attacks all bite. clippy/fmt/vet/gofmt clean; gcc `-Wall -Wextra` 0 warnings sys/http/json; `-fanalyzer` sys 0 / http 9 / json 4, exactly the corrected claim (xstrndup family). Examples 16 compile, 14 run exact, usable/http compile-only + loopback variant exact. Version 2.4.0 everywhere; ldd libc-only non-http (sys included), ssl only http; typing errors exact. Regression spots 9/9.
+Docs: counts 259/573 verified by execution; bounds constants match; phone v2.3.2 green + v2.4.0 NOT VERIFIED consistent in all docs (stale, not dishonest — predates screenshot); commit bodies substantive fail-at-base; no-echo claim held. LOW docs: README JSON "only json_parse" false since http/file/to_int; test.sh comment stale 569; trim wording; durability wording (dir fsync best-effort ignored, power-loss rename not guaranteed); intern hash constant INFO.
+
+## Invariant updates
+- **I-20 Platform:** phone GREEN scoped 2/3, Linux 3/3 exact parity; bionic beyond screenshot UNPROVEN.
+- **I-1/I-10 Soundness:** credential stripping, injection, reserved-header, downgrade held; env/args UTF-8 invariant broken at raw ingress (LOW, no memory unsafety); special-file replacement is the sharpest new surface.
+- **I-19 Totality:** caps boundary-exact, atomicity/concurrency hold, RSS flat in loops; FIFO hang + concat quadratic + retention are liveness/cost residuals.
+- **I-12 Docs:** counts/phone/bounds current; trim/JSON-only/durability/test.sh-comment stale lines; X-Api-Key forwarding unwarned.
+
+## Coverage limits
+`/dev/full` incident (node missing in reviewer VM, restore needs restart). Env 1MB UNPROVEN (OS limit); sleep clamp return UNPROVEN; write-cap error path via non-concat sources UNPROVEN; write-loop error count UNPROVEN; setgid UNPROVEN; explicit :443/IPv6 origin equivalence UNPROVEN (code read only); usable/http real endpoints UNPROVEN by design; -fanalyzer false-positive classification not re-adjudicated; DNS UNPROVEN (VM resolver); bionic beyond screenshot UNPROVEN. No CodeQL (CLI not installed); `cargo audit` not run.
+
+## Next round
+Base `81cf7a5`. Judged against: (1) `write_file` refuses non-regular existing target, or privileged destruction documented loudly; (2) FIFO/special read nonblock-or-error; (3) env/args UTF-8 validated or documented; (4) README X-Api-Key cross-host warning; (5) trim wording, TE param validation; (6) phone v2.4.0 green recorded. No fix brief (builder independent, per user 2026-12-15).
