@@ -29,8 +29,13 @@ def main():
     live = "--live" in sys.argv
     arbiter = None if live else FAKE_ARBITER
     with tempfile.TemporaryDirectory() as tmp:
-        builder = DeadlockClient(root=tmp, actor="builder-agent")
-        auditor = DeadlockClient(root=tmp, actor="auditor-agent")
+        admin = DeadlockClient(root=tmp)
+        admin.register_actor("builder-agent", "builder-secret")
+        admin.register_actor("auditor-agent", "auditor-secret")
+        builder = DeadlockClient(root=tmp, actor="builder-agent",
+                                 secret="builder-secret")
+        auditor = DeadlockClient(root=tmp, actor="auditor-agent",
+                                 secret="auditor-secret")
         client = builder
 
         # Contract agreed before work starts.
