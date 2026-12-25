@@ -214,37 +214,49 @@ class CaseStore:
                           (audit.to_jsonl() + "\n").encode())
 
     # --- checkpoint ----------------------------------------------------
-    def checkpoint(self, case_id: str) -> dict:
-        """Root hash over contract + evidence + audit head. Publishing
-        this value outside the store (repo, demo, message) makes a
-        whole-history rewrite detectable: the recomputed root will not
-        match the published one."""
-        import hashlib
-        contract = self.load_contract(case_id)
-        audit = self.load_audit(case_id)
-        material = {
-            "case_id": case_id,
-            "contract_hash": contract.content_hash(),
-            # Hash the bytes on disk, not the index: rewriting an
-            # artifact (even with a matching index edit) changes the root.
-            "evidence": {r.id: sha256_hex(self.evidence_blob(case_id, r.id))
-                         for r in self.evidence_records(case_id)},
-            "audit_entries": len(audit.entries),
-            "audit_head": audit.entries[-1]["hash"] if audit.entries else None,
-        }
-        root = hashlib.sha256(json.dumps(
-            material, sort_keys=True).encode()).hexdigest()
-        return {**material, "root_hash": root}
-
-    def verify_checkpoint(self, case_id: str, published_root: str) -> bool:
-        return self.checkpoint(case_id)["root_hash"] == published_root
-
     def append_audit(self, case_id: str, event: str, payload: dict,
                      at: str | None = None) -> dict:
         audit = self.load_audit(case_id)
         entry = audit.append(event, payload, at=at or _now())
         self._write_audit(self.case_dir(case_id), audit)
         return entry
+
+    def checkpoint(self, case_id: str) -> dict:
+        """Root hash over the whole case manifest: contract, evidence
+        bytes on disk, every case artifact JSON, and the audit head.
+        Publishing this value outside the store (repo, demo, message)
+        makes a whole-history rewrite detectable. This is a local root
+        hash, not a signature; external publication is what anchors it."""
+        import hashlib
+        contract = self.load_contract(case_id)
+        audit = self.load_audit(case_id)
+        d = self.case_dir(case_id)
+        artifacts = {}
+        for name in ("dispute.json", "verification.json", "verdict.json",
+                     "visual_inspection.json", "notes.json"):
+            p = d / name
+            if p.exists():
+                artifacts[name] = sha256_hex(p.read_bytes())
+        material = {
+            "case_id": case_id,
+            "contract_hash": contract.content_hash(),
+            "evidence": {r.id: sha256_hex(self.evidence_blob(case_id, r.id))
+                         for r in self.evidence_records(case_id)},
+            "artifacts": artifacts,
+            "audit_entries": len(audit.entries),
+            "audit_head": audit.entries[-1]["hash"] if audit.entries else None,
+            "audit_chain_valid": audit.verify_chain(),
+        }
+        root = hashlib.sha256(json.dumps(
+            material, sort_keys=True).encode()).hexdigest()
+        return {**material, "root_hash": root}
+
+    def verify_checkpoint(self, case_id: str, published_root: str) -> bool:
+        # A broken internal chain invalidates the checkpoint even if the
+        # head hash and entry count were preserved.
+        if not self.load_audit(case_id).verify_chain():
+            return False
+        return self.checkpoint(case_id)["root_hash"] == published_root
 
     # --- dispute / verdict (Stage 2/3 build on these) ------------------
     def save_json(self, case_id: str, name: str, payload: dict) -> None:
